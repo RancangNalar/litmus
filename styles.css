@@ -70,22 +70,14 @@
   outline-offset: -3px;
 }
 
-/* Text fill, except while the name is being edited. */
+/* Text fill, except while the name is being edited. The colors are made readable at paint time. */
 .litmus-text:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content):not([contenteditable="true"]) {
   --litmus-start: var(--litmus-left, var(--nav-item-color));
   --litmus-end: var(--litmus-right, var(--nav-item-color));
-  background-image: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--litmus-start) 65%, var(--text-normal)),
-    color-mix(in srgb, var(--litmus-end) 65%, var(--text-normal))
-  );
+  background-image: linear-gradient(to right, var(--litmus-start), var(--litmus-end));
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-}
-
-.litmus-text.litmus-bold:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content):not([contenteditable="true"]) {
-  background-image: linear-gradient(to right, var(--litmus-start), var(--litmus-end));
 }
 
 .litmus-icon {

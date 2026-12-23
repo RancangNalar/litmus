@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { BLACK, WHITE, contrast, over, textOn } from "../src/contrast.ts";
+import { BLACK, READABLE, WHITE, contrast, over, readable, readablePair, textOn } from "../src/contrast.ts";
 import { OFF, defaultSettings, normalizeSettings } from "../src/data.ts";
 import type { Settings } from "../src/data.ts";
 import { nameIcon, pickIcon } from "../src/icons.ts";
@@ -132,5 +132,49 @@ describe("contrast", () => {
   test("compositing", () => {
     assert.deepEqual(over(WHITE, BLACK, 0.5), grey(128));
     assert.deepEqual(over({ r: 9, g: 9, b: 9, a: 0 }, grey(40)), grey(40));
+  });
+});
+
+describe("readable text colors", () => {
+  const hex = (css: string) => {
+    const n = parseInt(css.slice(1), 16);
+    return { r: n >> 16, g: (n >> 8) & 255, b: n & 255, a: 1 };
+  };
+  // Obsidian's default colors: red, orange, yellow, green, cyan, blue, purple, pink.
+  const themes = {
+    light: {
+      background: "#f6f6f6",
+      text: "#222222",
+      colors: ["#e93147", "#ec7500", "#e0ac00", "#08b94e", "#00bfbc", "#086ddd", "#7852ee", "#d53984"],
+    },
+    dark: {
+      background: "#262626",
+      text: "#dadada",
+      colors: ["#fb464c", "#e9973f", "#e0de71", "#44cf6e", "#53dfdd", "#027aff", "#a882ff", "#fa99cd"],
+    },
+  };
+  for (const [theme, { background, text, colors }] of Object.entries(themes)) {
+    for (const [strength, share] of [["bold", 1], ["soft", 0.65]] as const) {
+      test(`${theme}, ${strength}: every pair reads along the whole gradient`, () => {
+        const back = hex(background);
+        const ends = colors.map((c) => over(hex(c), hex(text), share));
+        for (const left of ends) {
+          for (const right of ends) {
+            const [from, to] = readablePair(left, right, hex(text), back);
+            for (const at of [0, 0.25, 0.5, 0.75, 1]) {
+              assert.ok(contrast(over(to, from, at), back) >= READABLE - 0.05);
+            }
+          }
+        }
+      });
+    }
+  }
+  test("a color that already reads is not changed", () => {
+    assert.deepEqual(readable(hex("#7852ee"), hex("#222222"), WHITE), hex("#7852ee"));
+  });
+  test("falls back to the theme's text color", () => {
+    const [low, middle, high] = ["#787878", "#7d7d7d", "#828282"].map(hex);
+    assert.deepEqual(readable(low, high, middle), high);
+    assert.deepEqual(readablePair(low, low, high, middle), [high, high]);
   });
 });

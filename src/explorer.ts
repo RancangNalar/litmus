@@ -1,7 +1,7 @@
 // The only file that touches File Explorer DOM.
 import { setIcon } from "obsidian";
 import type { App } from "obsidian";
-import { BLACK, over, rgb, textOn } from "./contrast.ts";
+import { BLACK, over, readable, readablePair, rgb, textOn } from "./contrast.ts";
 import type { Rgba } from "./contrast.ts";
 import type { RowStyle } from "./resolve.ts";
 
@@ -9,6 +9,8 @@ const ROWS = ".nav-file-title[data-path], .nav-folder-title[data-path]";
 const CONTENT = ":scope > .nav-file-title-content, :scope > .nav-folder-title-content";
 /** How solid a bold background is. */
 const BOLD_OPACITY = 0.9;
+/** The share of the color, against the theme's text color, in a soft text fill. */
+const SOFT_TEXT = 0.65;
 
 /**
  * Turns CSS colors (theme variables, blends) into numbers, beside one pane and in its own window.
@@ -96,6 +98,19 @@ export class Painter {
         css ? over(reader.read(css), reader.background, BOLD_OPACITY) : reader.background;
       const [from, to] = [solid(left), solid(right)];
       [left, right, text] = [rgb(from), rgb(to), rgb(textOn(from, to))];
+    } else if (colored && style.fill === "text") {
+      const { background } = this.reader;
+      const normal = over(this.reader.read("var(--text-normal)"), background);
+      const name = (css: string) => {
+        const color = over(this.reader.read(css), background);
+        return bold ? color : over(color, normal, SOFT_TEXT);
+      };
+      if (left && right) {
+        [left, right] = readablePair(name(left), name(right), normal, background).map(rgb);
+      } else {
+        const one = (css: string | null) => css && rgb(readable(name(css), normal, background));
+        [left, right] = [one(left), one(right)];
+      }
     }
 
     const toggle = (name: string, on: boolean) => row.classList.toggle(name, on);

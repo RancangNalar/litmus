@@ -1,4 +1,4 @@
-// Colour maths for text on a bold background. Pure: no DOM.
+// Colour maths for text on, or in, a color. Pure: no DOM.
 
 export interface Rgba {
   r: number;
@@ -33,6 +33,28 @@ export function contrast(x: Rgba, y: Rgba): number {
 export function textOn(left: Rgba, right: Rgba): Rgba {
   const worst = (text: Rgba) => Math.min(contrast(text, left), contrast(text, right));
   return worst(BLACK) >= worst(WHITE) ? BLACK : WHITE;
+}
+
+/** WCAG AA for normal text. */
+export const READABLE = 4.5;
+
+/** `color`, moved toward `text` only as far as it must be to read on `background`. */
+export function readable(color: Rgba, text: Rgba, background: Rgba): Rgba {
+  for (let step = 0; step < 20; step++) {
+    const mixed = over(text, color, step / 20);
+    if (contrast(mixed, background) >= READABLE) return mixed;
+  }
+  return text;
+}
+
+/** Both ends of a gradient, readable, and readable halfway too: red and blue blend darker than either. */
+export function readablePair(left: Rgba, right: Rgba, text: Rgba, background: Rgba): [Rgba, Rgba] {
+  const ends = [readable(left, text, background), readable(right, text, background)] as const;
+  for (let step = 0; step < 20; step++) {
+    const [from, to] = ends.map((end) => over(text, end, step / 20));
+    if (contrast(over(to, from, 0.5), background) >= READABLE) return [from, to];
+  }
+  return [text, text];
 }
 
 export const rgb = ({ r, g, b }: Rgba) => `rgb(${r}, ${g}, ${b})`;
