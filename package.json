@@ -1,6 +1,6 @@
 {
   "name": "litmus",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Obsidian plugin: File Explorer rows get a gradient, base color on the left and a live signal color on the right.",
   "main": "main.js",
   "type": "module",
