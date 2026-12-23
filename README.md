@@ -6,7 +6,7 @@ Litmus is an Obsidian plugin that gives each File Explorer row two colors. The l
 
 ![A note is marked blocked, moved to another project, then marked done. Its right side turns red, its left side changes with the project, then its right side turns green. Shown in dark and light themes.](docs/images/hero.gif)
 
-*Pictures on this page are illustrations drawn with the plugin's own code, not Obsidian screenshots. They use a stronger tint than the default. Your theme will look different.*
+*Except for the settings, pictures on this page are illustrations drawn with the plugin's own code, not Obsidian screenshots. They use a stronger tint than the default. Your theme will look different.*
 
 ## What the colors mean
 
@@ -31,7 +31,7 @@ Right-click a folder, then choose **Litmus > Set base color**.
 
 ## Choose what the right side shows
 
-Pick a property in the settings, then give each value a color, a badge and an icon.
+Pick a property in the settings, then give each value a color, a badge and an icon. Drag values to change which one wins.
 
 ![The settings list, with a color, badge and icon for each status value](docs/images/settings.png)
 
@@ -67,6 +67,8 @@ Icons are optional and off by default. Litmus picks one from the matching value,
 - Export your settings as JSON, with or without your file and folder choices, and import them in another vault.
 
 ## Install
+
+Litmus needs Obsidian 1.13 or later.
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
 2. Put them in `.obsidian/plugins/litmus/` inside your vault.
@@ -116,7 +118,7 @@ npm test
 npm run build
 npm run lint      # the checks Obsidian runs on community plugins
 npm run gallery   # redraws docs/images/looks.png
-npm run media     # redraws the other images and GIFs
+npm run media     # redraws the illustrations and GIFs
 npm run bench     # times painting, renames and deletes
 ```
 

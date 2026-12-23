@@ -148,7 +148,7 @@ export class ImportModal extends Modal {
           this.close();
           this.apply(applyImport(this.settings, data, mode));
         });
-        if (mode === "replace") b.setWarning();
+        if (mode === "replace") b.setDestructive();
       });
     const list = into.createEl("ul");
     list.createEl("li", { text: counts("Files and folders", s.rows) });

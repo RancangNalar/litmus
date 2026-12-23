@@ -163,6 +163,11 @@
   justify-content: flex-start;
 }
 
+.litmus-value .setting-item-control button {
+  min-width: 7em;
+  justify-content: flex-start;
+}
+
 .litmus-badge-input {
   width: 6em;
 }
@@ -185,7 +190,12 @@
   resize: vertical;
 }
 
+.litmus-sample-row > :is(.setting-item-info, .setting-item-control) {
+  display: none;
+}
+
 .litmus-sample {
+  flex: 1;
   display: flex;
   padding: var(--size-4-1) var(--size-4-2);
   border-radius: var(--radius-s);

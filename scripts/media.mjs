@@ -1,9 +1,10 @@
 // Renders the README and store media from the plugin's own drawing code. These are illustrations, not screenshots.
 //
 //   npm run media                       everything
-//   npm run media -- hero               one of: hero menu menu-light themes overview icons why settings preview
+//   npm run media -- hero               one of: hero menu menu-light themes overview icons why preview
 //   npm run media -- check              only the hover check, on every GIF frame
 //
+// settings.png and store/05-settings.png are real Obsidian screenshots, taken by hand.
 // GIFs need ffmpeg on PATH. The video and store screenshots come from a separate project.
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -13,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { bundle } from "./lib/bundle.mjs";
 import { inline, withPage } from "./lib/browser.mjs";
 
-const STILLS = ["themes", "overview", "icons", "why", "settings"];
+const STILLS = ["themes", "overview", "icons", "why"];
 const GIFS = ["hero", "menu", "menu-light"];
 const ITEMS = [...GIFS, ...STILLS, "preview", "check"];
 

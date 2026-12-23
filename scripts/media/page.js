@@ -6,7 +6,6 @@ import { Painter } from "../../src/explorer.ts";
 import LitmusPlugin from "../../src/main.ts";
 import { WhyModal } from "../../src/modals.ts";
 import { rowStyle } from "../../src/resolve.ts";
-import { LitmusSettingTab } from "../../src/settings.ts";
 
 const icons = new Set(getIconIds());
 const knownIcon = (id) => icons.has(id) || icons.has(`lucide-${id}`);
@@ -654,34 +653,6 @@ const STILLS = {
       lines.map((line, i) => {
         const text = textBounds(stage, line.lastElementChild.lastElementChild);
         return { n: i + 1, text: notes[i], side: "right", from: { x: 784, y: text.midY }, to: { x: text.right + 8, y: text.midY } };
-      }),
-    );
-  },
-
-  settings() {
-    const settings = settingsFor({ ...baseState(), valueIcons: { blocked: "flag", "in-progress": "clock", done: "check" } });
-      const plugin = { settings, knownIcon, saveSettings() {} };
-    const tab = new LitmusSettingTab({}, plugin);
-    const stage = canvas(720, 100);
-    const box = div(stage, "card");
-    Object.assign(box.style, { left: "20px", top: "20px", width: "680px", padding: "6px 22px 14px" });
-    box.append(tab.containerEl);
-    tab.display();
-    // Keeps the part down to "Add value".
-    const items = [...tab.containerEl.children];
-    const appearance = items.findIndex((e) => e.textContent.startsWith("Appearance"));
-    items.slice(appearance).forEach((e) => e.remove());
-    const first = tab.containerEl.querySelector(".litmus-value");
-    first.style.marginTop = "56px";
-    stage.style.height = `${box.offsetHeight + 40}px`;
-    const fields = first.querySelector(".setting-item-control").children;
-    const headTop = bounds(stage, first).top;
-    const notes = ["Value to match", "Color", "Badge", "Icon"];
-    leaders(
-      stage,
-      notes.map((text, i) => {
-        const f = bounds(stage, fields[i]);
-        return { n: i + 1, text, side: "top", width: 100, from: { x: f.midX, y: headTop - 6 }, to: { x: f.midX, y: f.top - 1 } };
       }),
     );
   },

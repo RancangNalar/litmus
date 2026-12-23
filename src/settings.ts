@@ -1,21 +1,14 @@
-import { PluginSettingTab, Setting } from "obsidian";
-import type { App } from "obsidian";
+import { PluginSettingTab } from "obsidian";
+import type { App, Setting, SettingDefinition, SettingDefinitionItem } from "obsidian";
 import {
-  FILLS,
   FILL_NAMES,
-  SIGNAL_TYPES,
-  SINGLE_COLORS,
   SINGLE_COLOR_NAMES,
-  STRENGTHS,
   STRENGTH_NAMES,
   TINT_MAX,
   TINT_MIN,
-  isFill,
-  isSingleColor,
-  isStrength,
   trimBadge,
 } from "./data.ts";
-import type { Color, Settings, SignalType } from "./data.ts";
+import type { Color, Settings, SignalType, ValueEntry } from "./data.ts";
 import { Painter } from "./explorer.ts";
 import type LitmusPlugin from "./main.ts";
 import { ColorModal, swatch } from "./modals.ts";
@@ -31,123 +24,127 @@ const SIGNAL_NAMES: Record<SignalType, string> = {
 
 const DAY = 86_400_000;
 
+type Key = keyof Settings;
+type ColorKey = "freshColor" | "staleColor" | "overdueColor" | "soonColor";
+
 export class LitmusSettingTab extends PluginSettingTab {
   private plugin: LitmusPlugin;
-  private samples: { el: HTMLElement; base: boolean; signal: boolean }[] = [];
+  private samples = new Set<{ el: HTMLElement; base: boolean; signal: boolean }>();
+  /** Keeps a value's row its own while others are added, moved or deleted. */
+  private ids = new WeakMap<ValueEntry, string>();
+  private nextId = 1;
 
   constructor(app: App, plugin: LitmusPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
 
-  display() {
-    const { containerEl } = this;
-    const scroll = containerEl.scrollTop;
-    containerEl.empty();
-    const settings = this.plugin.settings;
+  getSettingDefinitions(): SettingDefinitionItem<Key>[] {
+    const signal = (...types: SignalType[]) => () => types.includes(this.plugin.settings.signal);
+    const byAge = signal("modified", "created");
+    const byDate = signal("date");
+    const byValue = signal("value");
+    return [
+      {
+        name: "Signal",
+        desc: "Drives the right end of each file row.",
+        control: { type: "dropdown", key: "signal", options: SIGNAL_NAMES },
+      },
+      this.color("Fresh color", "freshColor", byAge),
+      this.color("Stale color", "staleColor", byAge),
+      this.days("Days until stale", "ageDays", 1, byAge),
+      { name: "Date property", visible: byDate, control: { type: "text", key: "dateProperty" } },
+      this.color("Overdue color", "overdueColor", byDate),
+      this.color("Soon color", "soonColor", byDate),
+      this.days("Soon window in days", "soonDays", 0, byDate),
+      {
+        name: "Value property",
+        desc: "The first matching value below wins. A badge has up to 3 characters. Icons use Obsidian icon names, such as flag, and show with automatic icons on.",
+        visible: byValue,
+        control: { type: "text", key: "valueProperty" },
+      },
+      this.valueList(byValue),
+      {
+        type: "group",
+        heading: "Appearance",
+        items: [
+          {
+            name: "Default fill",
+            desc: "Any file or folder can override this from its menu.",
+            control: { type: "dropdown", key: "fill", options: FILL_NAMES },
+          },
+          { name: "Default strength", control: { type: "dropdown", key: "strength", options: STRENGTH_NAMES } },
+          {
+            name: "Single color rows",
+            desc: "For rows with only a base or only a signal color: fade one end out, or fill the whole row.",
+            control: { type: "dropdown", key: "singleColor", options: SINGLE_COLOR_NAMES },
+          },
+          {
+            name: "Tint strength",
+            desc: "For soft backgrounds: how strong the colors are behind the file names.",
+            control: { type: "slider", key: "tint", min: TINT_MIN, max: TINT_MAX, step: 1 },
+          },
+          {
+            name: "Automatic icons",
+            desc: "Adds an icon to each row, from its value, name or file type.",
+            control: { type: "toggle", key: "autoIcons" },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: "Sample",
+        items: [
+          this.sample("Base and signal color", true, true),
+          this.sample("Base color only", true, false),
+          this.sample("Signal color only", false, true, () => this.plugin.settings.signal !== "none"),
+        ],
+      },
+      {
+        name: "Export and import",
+        render: (setting) => {
+          setting
+            .addButton((b) => b.setButtonText("Export").onClick(() => this.plugin.exportSettings()))
+            .addButton((b) => b.setButtonText("Import").onClick(() => this.plugin.importSettings(() => this.update())));
+        },
+      },
+    ];
+  }
 
-    new Setting(containerEl)
-      .setName("Signal")
-      .setDesc("Drives the right end of each file row.")
-      .addDropdown((d) => {
-        for (const type of SIGNAL_TYPES) d.addOption(type, SIGNAL_NAMES[type]);
-        d.setValue(settings.signal).onChange(async (v) => {
-          this.plugin.settings.signal = v as SignalType;
-          await this.save();
-          this.display();
-        });
-      });
-
-    if (settings.signal === "modified" || settings.signal === "created") {
-      this.color("Fresh color", "freshColor");
-      this.color("Stale color", "staleColor");
-      this.days("Days until stale", "ageDays", 1);
-    } else if (settings.signal === "date") {
-      this.property("Date property", "dateProperty");
-      this.color("Overdue color", "overdueColor");
-      this.color("Soon color", "soonColor");
-      this.days("Soon window in days", "soonDays", 0);
-    } else if (settings.signal === "value") {
-      this.property("Value property", "valueProperty");
-      this.valueList();
-    }
-
-    new Setting(containerEl).setName("Appearance").setHeading();
-    new Setting(containerEl)
-      .setName("Default fill")
-      .setDesc("Any file or folder can override this from its menu.")
-      .addDropdown((d) => {
-        for (const fill of FILLS) d.addOption(fill, FILL_NAMES[fill]);
-        d.setValue(settings.fill).onChange(async (v) => {
-          if (isFill(v)) this.plugin.settings.fill = v;
-          await this.save();
-        });
-      });
-    new Setting(containerEl).setName("Default strength").addDropdown((d) => {
-      for (const strength of STRENGTHS) d.addOption(strength, STRENGTH_NAMES[strength]);
-      d.setValue(settings.strength).onChange(async (v) => {
-        if (isStrength(v)) this.plugin.settings.strength = v;
-        await this.save();
-      });
-    });
-    new Setting(containerEl)
-      .setName("Single color rows")
-      .setDesc("For rows with only a base or only a signal color: fade one end out, or fill the whole row.")
-      .addDropdown((d) => {
-        for (const single of SINGLE_COLORS) d.addOption(single, SINGLE_COLOR_NAMES[single]);
-        d.setValue(settings.singleColor).onChange(async (v) => {
-          if (isSingleColor(v)) this.plugin.settings.singleColor = v;
-          await this.save();
-        });
-      });
-    new Setting(containerEl)
-      .setName("Tint strength")
-      .setDesc("For soft backgrounds: how strong the colors are behind the file names.")
-      .addSlider((s) =>
-        s
-          .setLimits(TINT_MIN, TINT_MAX, 1)
-          .setValue(settings.tint)
-          .setDynamicTooltip()
-          .onChange(async (v) => {
-            this.plugin.settings.tint = v;
-            await this.save();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Automatic icons")
-      .setDesc("Adds an icon to each row, from its value, name or file type.")
-      .addToggle((t) =>
-        t.setValue(settings.autoIcons).onChange(async (v) => {
-          this.plugin.settings.autoIcons = v;
-          await this.save();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Export and import")
-      .addButton((b) => b.setButtonText("Export").onClick(() => this.plugin.exportSettings()))
-      .addButton((b) => b.setButtonText("Import").onClick(() => this.plugin.importSettings(() => this.display())));
-
-    new Setting(containerEl).setName("Sample").setHeading();
-    const sample = (text: string, base: boolean, signal: boolean) => {
-      const el = containerEl.createDiv({ cls: "nav-file-title litmus-sample" });
-      el.createDiv({ cls: "nav-file-title-content", text });
-      return { el, base, signal };
-    };
-    this.samples = [sample("Base and signal color", true, true), sample("Base color only", true, false)];
-    if (settings.signal !== "none") this.samples.push(sample("Signal color only", false, true));
-    this.drawSample();
-    containerEl.scrollTop = scroll;
+  /** Every control writes here. `normalizeSettings` has the last word when settings are loaded again. */
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    Object.assign(this.plugin.settings, { [key]: typeof value === "string" ? value.trim() : value });
+    await this.save();
   }
 
   private async save() {
     await this.plugin.saveSettings();
-    this.drawSample();
+    this.drawSamples();
+  }
+
+  private sample(name: string, base: boolean, signal: boolean, visible?: () => boolean): SettingDefinition<Key> {
+    return {
+      name,
+      searchable: false,
+      visible,
+      render: (setting) => {
+        setting.setClass("litmus-sample-row");
+        const el = setting.settingEl.createDiv({ cls: "nav-file-title litmus-sample" });
+        el.createDiv({ cls: "nav-file-title-content", text: name });
+        const sample = { el, base, signal };
+        this.samples.add(sample);
+        this.drawSamples();
+        // Obsidian clears the row's own parts before drawing it again, but not what we add beside them.
+        return () => {
+          this.samples.delete(sample);
+          el.remove();
+        };
+      },
+    };
   }
 
   /** A blue base and a signal that shows something with the current options, together and apart. */
-  private drawSample() {
+  private drawSamples() {
     const settings = this.plugin.settings;
     const now = Date.now();
     const time = now - (settings.ageDays / 2) * DAY;
@@ -169,106 +166,104 @@ export class LitmusSettingTab extends PluginSettingTab {
     painter.done();
   }
 
-  private color(name: string, key: "freshColor" | "staleColor" | "overdueColor" | "soonColor") {
-    const setting = new Setting(this.containerEl).setName(name);
-    this.colorButton(setting, name, this.plugin.settings[key], (c) => {
-      this.plugin.settings[key] = c;
-    });
+  private color(name: string, key: ColorKey, visible: () => boolean): SettingDefinition<Key> {
+    return {
+      name,
+      visible,
+      render: (setting) => {
+        this.colorButton(setting, name, () => this.plugin.settings[key], (c) => {
+          this.plugin.settings[key] = c;
+        });
+      },
+    };
   }
 
-  private colorButton(setting: Setting, label: string, current: Color, apply: (color: Color) => void) {
+  private colorButton(setting: Setting, label: string, current: () => Color, apply: (color: Color) => void) {
     setting.addButton((b) => {
-      b.buttonEl.empty();
-      swatch(b.buttonEl, { color: current });
-      b.buttonEl.createSpan({ text: current });
-      b.buttonEl.setAttribute("aria-label", `${label}: ${current}`);
+      const draw = () => {
+        b.buttonEl.empty();
+        swatch(b.buttonEl, { color: current() });
+        b.buttonEl.createSpan({ text: current() });
+        b.buttonEl.setAttribute("aria-label", `${label}: ${current()}`);
+      };
+      draw();
       b.onClick(() =>
-        new ColorModal(this.app, label, current, (c) => {
+        new ColorModal(this.app, label, current(), (c) => {
           apply(c);
-          void this.save().then(() => this.display());
+          draw();
+          void this.save();
         }).open(),
       );
     });
   }
 
-  private days(name: string, key: "ageDays" | "soonDays", min: number) {
-    new Setting(this.containerEl).setName(name).addText((t) => {
-      t.inputEl.type = "number";
-      t.inputEl.min = String(min);
-      t.setValue(String(this.plugin.settings[key])).onChange(async (v) => {
-        const n = Number(v);
-        if (v.trim() === "" || !Number.isInteger(n) || n < min) return;
-        this.plugin.settings[key] = n;
-        await this.save();
-      });
-    });
-  }
-
-  private property(name: string, key: "dateProperty" | "valueProperty") {
-    new Setting(this.containerEl).setName(name).addText((t) =>
-      t.setValue(this.plugin.settings[key]).onChange(async (v) => {
-        this.plugin.settings[key] = v.trim();
-        await this.save();
-      }),
-    );
-  }
-
-  private valueList() {
-    new Setting(this.containerEl)
-      .setName("Values")
-      .setDesc("The first matching entry wins. A badge has up to 3 characters. Icons use Obsidian icon names, such as flag, and show with automatic icons on.")
-      .setHeading();
-
-    const values = this.plugin.settings.values;
-    const change = async (edit: () => void) => {
-      edit();
-      await this.save();
-      this.display();
+  private days(name: string, key: "ageDays" | "soonDays", min: number, visible: () => boolean): SettingDefinition<Key> {
+    return {
+      name,
+      visible,
+      control: {
+        type: "number",
+        key,
+        min,
+        step: 1,
+        validate: (n) => (Number.isInteger(n) && n >= min ? undefined : `Use a whole number, ${min} or more.`),
+      },
     };
-    values.forEach((entry, i) => {
-      const row = new Setting(this.containerEl).setClass("litmus-value");
-      const label = `Entry ${i + 1}`;
-      row.addText((t) => {
-        t.inputEl.setAttribute("aria-label", `${label} value`);
-        t.setPlaceholder("Value").setValue(entry.value);
-        t.onChange(async (v) => {
-          entry.value = v;
-          await this.save();
-        });
-      });
-      this.colorButton(row, `${label} color`, entry.color, (c) => (entry.color = c));
-      row.addText((t) => {
-        t.inputEl.addClass("litmus-badge-input");
-        t.inputEl.setAttribute("aria-label", `${label} badge`);
-        t.setPlaceholder("Badge").setValue(entry.badge);
-        t.onChange(async (v) => {
-          entry.badge = trimBadge(v);
-          await this.save();
-        });
-      });
-      row.addText((t) => {
-        t.inputEl.addClass("litmus-icon-input");
-        t.inputEl.setAttribute("aria-label", `${label} icon`);
-        t.setPlaceholder("Icon").setValue(entry.icon);
-        t.onChange(async (v) => {
-          entry.icon = v.trim();
-          await this.save();
-        });
-      });
-      const swap = (j: number) => change(() => ([values[i], values[j]] = [values[j], values[i]]));
-      row.addExtraButton((b) =>
-        b.setIcon("arrow-up").setTooltip("Move up").setDisabled(i === 0).onClick(() => swap(i - 1)),
-      );
-      row.addExtraButton((b) =>
-        b.setIcon("arrow-down").setTooltip("Move down").setDisabled(i === values.length - 1).onClick(() => swap(i + 1)),
-      );
-      row.addExtraButton((b) =>
-        b.setIcon("trash-2").setTooltip("Delete").onClick(() => change(() => values.splice(i, 1))),
-      );
-    });
+  }
 
-    new Setting(this.containerEl).addButton((b) =>
-      b.setButtonText("Add value").onClick(() => change(() => values.push({ value: "", color: "blue", badge: "", icon: "" }))),
-    );
+  private valueList(visible: () => boolean): SettingDefinitionItem<Key> {
+    const { values } = this.plugin.settings;
+    return {
+      type: "list",
+      heading: "Values",
+      visible,
+      emptyState: "No values yet.",
+      addItem: {
+        name: "Add value",
+        action: () => {
+          values.push({ value: "", color: "blue", badge: "", icon: "" });
+          void this.save();
+          this.update();
+        },
+      },
+      onReorder: (from, to) => {
+        values.splice(to, 0, ...values.splice(from, 1));
+        void this.save();
+      },
+      onDelete: (index) => {
+        values.splice(index, 1);
+        void this.save();
+        this.update();
+      },
+      items: values.map((entry) => this.valueRow(entry)),
+    };
+  }
+
+  private valueRow(entry: ValueEntry): SettingDefinition<Key> {
+    let id = this.ids.get(entry);
+    if (!id) this.ids.set(entry, (id = `value-${this.nextId++}`));
+    const name = entry.value || "New value";
+    return {
+      id,
+      name,
+      searchable: false,
+      render: (row) => {
+        row.setClass("litmus-value");
+        const field = (label: string, cls: string, value: string, apply: (value: string) => void) =>
+          row.addText((t) => {
+            t.inputEl.addClass(cls);
+            t.inputEl.setAttribute("aria-label", `${name}: ${label.toLowerCase()}`);
+            t.setPlaceholder(label).setValue(value);
+            t.onChange((v) => {
+              apply(v);
+              void this.save();
+            });
+          });
+        field("Value", "litmus-value-input", entry.value, (v) => (entry.value = v));
+        this.colorButton(row, `${name}: color`, () => entry.color, (c) => (entry.color = c));
+        field("Badge", "litmus-badge-input", entry.badge, (v) => (entry.badge = trimBadge(v)));
+        field("Icon", "litmus-icon-input", entry.icon, (v) => (entry.icon = v.trim()));
+      },
+    };
   }
 }

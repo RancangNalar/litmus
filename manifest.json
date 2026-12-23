@@ -2,7 +2,7 @@
   "id": "litmus",
   "name": "Litmus",
   "version": "1.0.1",
-  "minAppVersion": "1.5.7",
+  "minAppVersion": "1.13.0",
   "description": "Color File Explorer rows with a gradient: your base color on the left, a live property signal on the right.",
   "author": "Rancang Nalar Digital",
   "isDesktopOnly": false
