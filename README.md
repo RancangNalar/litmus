@@ -114,6 +114,7 @@ No. Your choices are saved in the plugin's own settings.
 npm install
 npm test
 npm run build
+npm run lint      # the checks Obsidian runs on community plugins
 npm run gallery   # redraws docs/images/looks.png
 npm run media     # redraws the other images and GIFs
 npm run bench     # times painting, renames and deletes
@@ -122,8 +123,6 @@ npm run bench     # times painting, renames and deletes
 `gallery`, `media` and `bench` run in headless Edge or Chrome. Set `BROWSER_PATH` if neither is found.
 
 Builds are copied into `demo-vault`. Set `OBSIDIAN_PLUGIN_DIR` in `.env.local` to deploy elsewhere.
-
-The promo video has its own project in [promo](promo/README.md).
 
 ## License
 

@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "module": "ESNext", "target": "ES2021", "moduleResolution": "bundler", "jsx": "react-jsx",
-    "strict": true, "noEmit": true, "skipLibCheck": true, "allowImportingTsExtensions": true,
-    "resolveJsonModule": true, "lib": ["DOM", "DOM.Iterable", "ES2023"], "types": []
-  },
-  "include": ["src"]
-}

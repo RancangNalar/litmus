@@ -136,7 +136,7 @@ function normalizeAppearance(data: Record<string, unknown>): AppearanceOverrides
 
 /** Turns untrusted data into valid settings, falling back field by field. */
 export function normalizeSettings(data: unknown, fallback: Settings = defaultSettings()): Settings {
-  const out: Settings = JSON.parse(JSON.stringify(fallback));
+  const out: Settings = JSON.parse(JSON.stringify(fallback)) as Settings;
   if (!isObject(data)) return out;
 
   if (isObject(data.base)) {

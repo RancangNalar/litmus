@@ -98,10 +98,9 @@ export default class LitmusPlugin extends Plugin {
   }
 
   importSettings(done?: () => void) {
-    new ImportModal(this.app, this.settings, async (next) => {
+    new ImportModal(this.app, this.settings, (next) => {
       this.settings = next;
-      await this.saveSettings();
-      done?.();
+      void this.saveSettings().then(() => done?.());
     }).open();
   }
 

@@ -4,7 +4,7 @@
 //   npm run media -- hero               one of: hero menu menu-light themes overview icons why settings preview
 //   npm run media -- check              only the hover check, on every GIF frame
 //
-// GIFs need ffmpeg on PATH. The video and store screenshots are made in promo/ (see promo/README.md).
+// GIFs need ffmpeg on PATH. The video and store screenshots come from a separate project.
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

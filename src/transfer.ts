@@ -1,6 +1,6 @@
 // Export and import of settings. Pure: no `obsidian` import.
 import { defaultSettings, isObject, normalizeSettings } from "./data.ts";
-import type { Settings, ValueEntry } from "./data.ts";
+import type { Appearance, BaseChoice, Settings, ValueEntry } from "./data.ts";
 
 export const FORMAT = "litmus-settings";
 export const VERSION = 1;
@@ -96,7 +96,7 @@ function compare(before: Map<string, string>, after: Map<string, string>): Count
 function rowMap(settings: Settings): Map<string, string> {
   const rows = new Map<string, unknown[]>();
   ROW_KEYS.forEach((key, i) => {
-    for (const [path, choice] of Object.entries(settings[key])) {
+    for (const [path, choice] of Object.entries<BaseChoice | Appearance>(settings[key])) {
       const row = rows.get(path) ?? [null, null];
       row[i] = typeof choice === "string" ? choice : [choice.fill, choice.strength];
       rows.set(path, row);

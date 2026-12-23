@@ -114,11 +114,11 @@ export class ImportModal extends Modal {
 
     // A summary only stays while the text it describes is unchanged.
     text.addEventListener("input", () => summary.empty());
-    file.addEventListener("change", async () => {
-      const chosen = file.files?.[0];
-      if (!chosen) return;
-      text.value = await chosen.text();
-      this.review(text.value, summary);
+    file.addEventListener("change", () => {
+      void file.files?.[0]?.text().then((content) => {
+        text.value = content;
+        this.review(content, summary);
+      });
     });
   }
 

@@ -57,7 +57,7 @@ class ColorReader {
   }
 
   private pixel(css: string): Rgba {
-    this.context ??= this.pane.ownerDocument.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    this.context ??= createEl("canvas").getContext("2d", { willReadFrequently: true });
     const context = this.context;
     if (!context) return BLACK;
     context.clearRect(0, 0, 1, 1);
@@ -152,10 +152,8 @@ export class Painter {
     if (inPlace && old.getAttribute("data-litmus-icon") === id) return;
     old?.remove();
     if (!id || !content) return;
-    const icon = row.ownerDocument.createElement("span");
-    icon.className = "litmus-icon";
-    icon.setAttribute("data-litmus-icon", id);
-    icon.setAttribute("aria-hidden", "true");
+    // Built outside the row: a failed icon must not touch it, or the observer would repaint forever.
+    const icon = createSpan({ cls: "litmus-icon", attr: { "data-litmus-icon": id, "aria-hidden": "true" } });
     setIcon(icon, id);
     // An unknown id draws nothing: leave the row without an icon.
     if (icon.firstElementChild) row.insertBefore(icon, content);
@@ -230,10 +228,8 @@ export class Explorer {
   }
 
   private watch(root: HTMLElement): void {
-    // Use the element's own window so that pop-out windows work.
-    const win = (root.ownerDocument.defaultView ?? window) as Window & typeof globalThis;
     const watch: Watch = {
-      observer: new win.MutationObserver(() => this.schedule(root, watch)),
+      observer: new MutationObserver(() => this.schedule(root, watch)),
       colors: new ColorReader(root),
       frame: null,
     };

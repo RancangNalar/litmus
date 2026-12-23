@@ -183,10 +183,9 @@ export class LitmusSettingTab extends PluginSettingTab {
       b.buttonEl.createSpan({ text: current });
       b.buttonEl.setAttribute("aria-label", `${label}: ${current}`);
       b.onClick(() =>
-        new ColorModal(this.app, label, current, async (c) => {
+        new ColorModal(this.app, label, current, (c) => {
           apply(c);
-          await this.save();
-          this.display();
+          void this.save().then(() => this.display());
         }).open(),
       );
     });

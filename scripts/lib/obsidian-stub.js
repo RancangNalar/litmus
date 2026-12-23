@@ -13,6 +13,16 @@ HTMLElement.prototype.createSpan = function ({ cls, text } = {}) {
   return span;
 };
 
+// And these to the page itself: they make an element without placing it.
+globalThis.createEl = (tag, { cls, text, attr = {} } = {}) => {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  for (const [name, value] of Object.entries(attr)) el.setAttribute(name, value);
+  return el;
+};
+globalThis.createSpan = (options) => globalThis.createEl("span", options);
+
 export function setIcon(el, id) {
   const svg = lucide[pascal(id.replace(/^lucide-/, ""))];
   el.innerHTML = svg ?? "";
