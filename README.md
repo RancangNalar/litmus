@@ -2,23 +2,75 @@
 
 > Left says where it belongs. Right says how it is doing.
 
-An Obsidian plugin that gives File Explorer rows a soft gradient.
+Litmus is an Obsidian plugin that gives each File Explorer row two colors. The left is your project color. The right follows a property of the note, such as its status or due date.
 
-![Litmus looks in a light and a dark theme: one color solid, one color fade and two colors as background, stripe and text, soft and bold, then icons only, color only and both](docs/images/looks.png)
+![A note is marked blocked, moved to another project, then marked done. Its right side turns red, its left side changes with the project, then its right side turns green. Shown in dark and light themes.](docs/images/hero.gif)
 
-*A rendered illustration made from the plugin's drawing code with `npm run gallery`, not an Obsidian screenshot. Your theme will look different.*
+*Pictures on this page are illustrations drawn with the plugin's own code, not Obsidian screenshots. They use a stronger tint than the default. Your theme will look different.*
 
-- **Base (left):** a color you choose for a file or folder. Folders pass it down. Turn it off or reset it from the Explorer menu.
-- **Signal (right):** files only. Last modified (default), created, a date property such as `due`, or a value property such as `status`, with optional badges.
-- **Appearance:** background, top stripe, bottom stripe or text, soft or bold. Set a vault default, override it per file or folder.
-- **One color only:** a row with just a base or just a signal color fades the other end out (default), or is filled solid. Set by "Single color rows".
-- **Automatic icons:** optional, from the matching value, a word in the name, or the file type. Off by default. Icons and colors work with or without each other.
-- **Why this color?** names the source of both ends, the fill and the strength.
-- **Export and import:** settings as JSON, with or without file and folder choices.
+## What the colors mean
 
-Menu entries sit under one "Litmus" item in the File Explorer menu.
+![A file list with labels for the base color, inherited color, signal color and badge](docs/images/overview.png)
 
-Notes are never modified, and there are no network calls. All state lives in the plugin settings.
+- **Base (left):** a color you choose for a file or folder. Everything inside a folder follows it.
+- **Signal (right):** for notes only. It can show when the note was last modified (default) or created, a date property such as `due`, or a value property such as `status`.
+- **Badge:** an optional short mark, so a status does not depend on color alone.
+
+## Color a folder once
+
+Right-click a folder, then choose **Litmus > Set base color**.
+
+![Coloring a folder from the right-click menu. The notes inside take the same color.](docs/images/menu.gif)
+
+<details>
+<summary>The same in a light theme</summary>
+
+![Coloring a folder from the right-click menu in a light theme](docs/images/menu-light.gif)
+
+</details>
+
+## Choose what the right side shows
+
+Pick a property in the settings, then give each value a color, a badge and an icon.
+
+![The settings list, with a color, badge and icon for each status value](docs/images/settings.png)
+
+## Pick a look
+
+Use a background, a top or bottom stripe, or just the text, each soft or bold. Set a default for the vault, then change it for any file or folder. A row with only one color can fade out or be filled solid.
+
+![Every look in a light and a dark theme](docs/images/looks.png)
+
+<details>
+<summary>Compare dark and light themes up close</summary>
+
+![The same file list in dark and light themes, as a soft and bold background and as soft and bold text](docs/images/themes.png)
+
+</details>
+
+## Add icons if you like
+
+Icons are optional and off by default. Litmus picks one from the matching value, a word in the name, or the file type. They work with or without colors.
+
+![A file list with automatic icons off and on](docs/images/icons.png)
+
+## Ask why
+
+**Why this color?** explains where each color on a row comes from.
+
+![The Why this color? dialog, naming the source of the base and signal colors](docs/images/why.png)
+
+## Safe and light
+
+- Notes are never modified. Your choices live in the plugin's settings.
+- There are no network calls.
+- Export your settings as JSON, with or without your file and folder choices, and import them in another vault.
+
+## Install
+
+1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
+2. Put them in `.obsidian/plugins/litmus/` inside your vault.
+3. In Obsidian, open **Settings > Community plugins** and turn on Litmus.
 
 ## FAQ
 
@@ -63,12 +115,15 @@ npm install
 npm test
 npm run build
 npm run gallery   # redraws docs/images/looks.png
+npm run media     # redraws the other images and GIFs
 npm run bench     # times painting, renames and deletes
 ```
 
-`gallery` and `bench` run in headless Edge or Chrome. Set `BROWSER_PATH` if neither is found.
+`gallery`, `media` and `bench` run in headless Edge or Chrome. Set `BROWSER_PATH` if neither is found.
 
 Builds are copied into `demo-vault`. Set `OBSIDIAN_PLUGIN_DIR` in `.env.local` to deploy elsewhere.
+
+The promo video has its own project in [promo](promo/README.md).
 
 ## License
 
