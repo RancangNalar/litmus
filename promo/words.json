@@ -1,0 +1,479 @@
+{
+ "scene1": [
+  {
+   "word": "Which",
+   "start": 0.0,
+   "end": 0.26
+  },
+  {
+   "word": "notes",
+   "start": 0.26,
+   "end": 0.58
+  },
+  {
+   "word": "need",
+   "start": 0.58,
+   "end": 0.86
+  },
+  {
+   "word": "you",
+   "start": 0.86,
+   "end": 1.04
+  },
+  {
+   "word": "today?",
+   "start": 1.04,
+   "end": 1.36
+  },
+  {
+   "word": "Your",
+   "start": 1.82,
+   "end": 1.92
+  },
+  {
+   "word": "file",
+   "start": 1.92,
+   "end": 2.22
+  },
+  {
+   "word": "list",
+   "start": 2.22,
+   "end": 2.42
+  },
+  {
+   "word": "can't",
+   "start": 2.42,
+   "end": 2.74
+  },
+  {
+   "word": "tell",
+   "start": 2.74,
+   "end": 2.88
+  },
+  {
+   "word": "you.",
+   "start": 2.88,
+   "end": 3.1
+  }
+ ],
+ "scene2": [
+  {
+   "word": "Litmus",
+   "start": 0.0,
+   "end": 0.38
+  },
+  {
+   "word": "can,",
+   "start": 0.38,
+   "end": 0.66
+  },
+  {
+   "word": "it",
+   "start": 0.84,
+   "end": 0.92
+  },
+  {
+   "word": "gives",
+   "start": 0.92,
+   "end": 1.12
+  },
+  {
+   "word": "each",
+   "start": 1.12,
+   "end": 1.36
+  },
+  {
+   "word": "row",
+   "start": 1.36,
+   "end": 1.62
+  },
+  {
+   "word": "two",
+   "start": 1.62,
+   "end": 1.86
+  },
+  {
+   "word": "colors.",
+   "start": 1.86,
+   "end": 2.2
+  }
+ ],
+ "scene3": [
+  {
+   "word": "The",
+   "start": 0.0,
+   "end": 0.2
+  },
+  {
+   "word": "left",
+   "start": 0.2,
+   "end": 0.46
+  },
+  {
+   "word": "shows",
+   "start": 0.46,
+   "end": 0.82
+  },
+  {
+   "word": "where",
+   "start": 0.82,
+   "end": 1.12
+  },
+  {
+   "word": "a",
+   "start": 1.12,
+   "end": 1.28
+  },
+  {
+   "word": "note",
+   "start": 1.28,
+   "end": 1.48
+  },
+  {
+   "word": "belongs,",
+   "start": 1.48,
+   "end": 2.06
+  },
+  {
+   "word": "color",
+   "start": 2.57,
+   "end": 2.8
+  },
+  {
+   "word": "a",
+   "start": 2.8,
+   "end": 2.98
+  },
+  {
+   "word": "folder",
+   "start": 2.98,
+   "end": 3.26
+  },
+  {
+   "word": "once,",
+   "start": 3.26,
+   "end": 3.68
+  },
+  {
+   "word": "and",
+   "start": 4.1,
+   "end": 4.36
+  },
+  {
+   "word": "everything",
+   "start": 4.36,
+   "end": 4.82
+  },
+  {
+   "word": "inside",
+   "start": 4.82,
+   "end": 5.32
+  },
+  {
+   "word": "follows.",
+   "start": 5.32,
+   "end": 5.78
+  }
+ ],
+ "scene4": [
+  {
+   "word": "The",
+   "start": 0.0,
+   "end": 0.18
+  },
+  {
+   "word": "right",
+   "start": 0.18,
+   "end": 0.38
+  },
+  {
+   "word": "shows",
+   "start": 0.38,
+   "end": 0.7
+  },
+  {
+   "word": "how",
+   "start": 0.7,
+   "end": 0.92
+  },
+  {
+   "word": "it's",
+   "start": 0.92,
+   "end": 1.14
+  },
+  {
+   "word": "doing.",
+   "start": 1.14,
+   "end": 1.42
+  },
+  {
+   "word": "Mark",
+   "start": 1.96,
+   "end": 2.04
+  },
+  {
+   "word": "a",
+   "start": 2.04,
+   "end": 2.18
+  },
+  {
+   "word": "note",
+   "start": 2.18,
+   "end": 2.38
+  },
+  {
+   "word": "blocked",
+   "start": 2.38,
+   "end": 2.7
+  },
+  {
+   "word": "and",
+   "start": 2.7,
+   "end": 2.98
+  },
+  {
+   "word": "it",
+   "start": 2.98,
+   "end": 3.12
+  },
+  {
+   "word": "turns",
+   "start": 3.12,
+   "end": 3.38
+  },
+  {
+   "word": "red.",
+   "start": 3.38,
+   "end": 3.78
+  },
+  {
+   "word": "Move",
+   "start": 4.48,
+   "end": 4.62
+  },
+  {
+   "word": "it",
+   "start": 4.62,
+   "end": 4.74
+  },
+  {
+   "word": "to",
+   "start": 4.74,
+   "end": 4.9
+  },
+  {
+   "word": "another",
+   "start": 4.9,
+   "end": 5.14
+  },
+  {
+   "word": "project",
+   "start": 5.14,
+   "end": 5.6
+  },
+  {
+   "word": "and",
+   "start": 5.6,
+   "end": 6.06
+  },
+  {
+   "word": "only",
+   "start": 6.06,
+   "end": 6.4
+  },
+  {
+   "word": "the",
+   "start": 6.4,
+   "end": 6.64
+  },
+  {
+   "word": "left",
+   "start": 6.64,
+   "end": 6.8
+  },
+  {
+   "word": "side",
+   "start": 6.8,
+   "end": 7.1
+  },
+  {
+   "word": "changes.",
+   "start": 7.1,
+   "end": 7.58
+  }
+ ],
+ "scene5": [
+  {
+   "word": "Keep",
+   "start": 0.0,
+   "end": 0.24
+  },
+  {
+   "word": "it",
+   "start": 0.24,
+   "end": 0.42
+  },
+  {
+   "word": "soft,",
+   "start": 0.42,
+   "end": 0.74
+  },
+  {
+   "word": "make",
+   "start": 0.94,
+   "end": 1.1
+  },
+  {
+   "word": "it",
+   "start": 1.1,
+   "end": 1.26
+  },
+  {
+   "word": "bold,",
+   "start": 1.26,
+   "end": 1.62
+  },
+  {
+   "word": "use",
+   "start": 1.92,
+   "end": 2.16
+  },
+  {
+   "word": "a",
+   "start": 2.16,
+   "end": 2.34
+  },
+  {
+   "word": "stripe,",
+   "start": 2.34,
+   "end": 2.72
+  },
+  {
+   "word": "or",
+   "start": 3.16,
+   "end": 3.46
+  },
+  {
+   "word": "color",
+   "start": 3.46,
+   "end": 3.74
+  },
+  {
+   "word": "just",
+   "start": 3.74,
+   "end": 4.1
+  },
+  {
+   "word": "the",
+   "start": 4.1,
+   "end": 4.32
+  },
+  {
+   "word": "text.",
+   "start": 4.32,
+   "end": 4.64
+  },
+  {
+   "word": "Add",
+   "start": 5.28,
+   "end": 5.48
+  },
+  {
+   "word": "icons",
+   "start": 5.48,
+   "end": 6.02
+  },
+  {
+   "word": "if",
+   "start": 6.02,
+   "end": 6.26
+  },
+  {
+   "word": "you",
+   "start": 6.26,
+   "end": 6.38
+  },
+  {
+   "word": "like.",
+   "start": 6.38,
+   "end": 6.62
+  }
+ ],
+ "scene6": [
+  {
+   "word": "Your",
+   "start": 0.0,
+   "end": 0.18
+  },
+  {
+   "word": "notes",
+   "start": 0.18,
+   "end": 0.4
+  },
+  {
+   "word": "are",
+   "start": 0.4,
+   "end": 0.56
+  },
+  {
+   "word": "never",
+   "start": 0.56,
+   "end": 0.78
+  },
+  {
+   "word": "modified.",
+   "start": 0.78,
+   "end": 1.42
+  },
+  {
+   "word": "Litmus,",
+   "start": 2.16,
+   "end": 2.64
+  },
+  {
+   "word": "see",
+   "start": 3.16,
+   "end": 3.38
+  },
+  {
+   "word": "what",
+   "start": 3.38,
+   "end": 3.52
+  },
+  {
+   "word": "needs",
+   "start": 3.52,
+   "end": 3.7
+  },
+  {
+   "word": "attention",
+   "start": 3.7,
+   "end": 4.24
+  },
+  {
+   "word": "right",
+   "start": 4.24,
+   "end": 4.82
+  },
+  {
+   "word": "in",
+   "start": 4.82,
+   "end": 5.04
+  },
+  {
+   "word": "your",
+   "start": 5.04,
+   "end": 5.18
+  },
+  {
+   "word": "file",
+   "start": 5.18,
+   "end": 5.44
+  },
+  {
+   "word": "list.",
+   "start": 5.44,
+   "end": 5.74
+  }
+ ]
+}

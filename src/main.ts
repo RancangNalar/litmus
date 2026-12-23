@@ -1,0 +1,213 @@
+import { Menu, Plugin, TFile, TFolder, getIconIds } from "obsidian";
+import type { MenuItem, TAbstractFile } from "obsidian";
+import { OFF, normalizeSettings } from "./data.ts";
+import type { BaseChoice, Settings } from "./data.ts";
+import { Explorer } from "./explorer.ts";
+import { AppearanceModal, ColorModal, WhyModal } from "./modals.ts";
+import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "./paths.ts";
+import { rowStyle } from "./resolve.ts";
+import type { Row } from "./resolve.ts";
+import { LitmusSettingTab } from "./settings.ts";
+import { ExportModal, ImportModal } from "./transfer-modals.ts";
+
+/** How often ages and due dates are re-evaluated. */
+const REFRESH_MS = 5 * 60 * 1000;
+/** Renames and deletes arrive one per file, so their saves are gathered for this long. */
+const SAVE_DELAY_MS = 200;
+
+/** `setSubmenu` exists in Obsidian but is missing from the public typings. */
+type WithSubmenu = MenuItem & { setSubmenu?: () => Menu };
+
+export default class LitmusPlugin extends Plugin {
+  settings!: Settings;
+  private explorer!: Explorer;
+  private iconIds: Set<string> | null = null;
+  /** The timer of a save that has not been written yet. */
+  private pendingSave: number | null = null;
+
+  async onload() {
+    this.settings = normalizeSettings(await this.loadData());
+    this.explorer = new Explorer(this.app, (path) => {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      // The vault root is not a row that can be colored.
+      return file && file.parent
+        ? rowStyle(this.row(file), this.settings, Date.now(), (id) => this.knownIcon(id))
+        : null;
+    });
+    this.addSettingTab(new LitmusSettingTab(this.app, this));
+    this.addCommands();
+    this.addMenus();
+
+    const { workspace, vault, metadataCache } = this.app;
+    this.registerEvent(workspace.on("layout-change", () => this.explorer.sync()));
+    this.registerEvent(workspace.on("css-change", () => this.explorer.restyle()));
+    this.registerEvent(metadataCache.on("changed", (file) => this.explorer.refreshPath([file.path])));
+    this.registerEvent(vault.on("modify", (file) => this.explorer.refreshPath([file.path])));
+    this.registerEvent(
+      vault.on("rename", (file, oldPath) => {
+        this.followVault(file, oldPath, file.path);
+      }),
+    );
+    this.registerEvent(
+      vault.on("delete", (file) => this.followVault(file, file.path, null)),
+    );
+    this.registerInterval(window.setInterval(() => this.explorer.restyle(), REFRESH_MS));
+    workspace.onLayoutReady(() => this.explorer.sync());
+    this.registerEvent(workspace.on("quit", (tasks) => tasks.addPromise(this.flushSave())));
+    this.register(() => void this.flushSave());
+    // Runs on unload, and also stops a late onLayoutReady from leaving anything behind.
+    this.register(() => this.explorer.destroy());
+  }
+
+  async onExternalSettingsChange() {
+    this.settings = normalizeSettings(await this.loadData());
+    this.explorer.refreshAll();
+  }
+
+  async saveSettings() {
+    this.cancelPendingSave();
+    this.iconIds = null;
+    this.explorer.refreshAll();
+    await this.saveData(this.settings);
+  }
+
+  private cancelPendingSave() {
+    if (this.pendingSave !== null) window.clearTimeout(this.pendingSave);
+    this.pendingSave = null;
+  }
+
+  private async flushSave() {
+    if (this.pendingSave === null) return;
+    this.cancelPendingSave();
+    await this.saveData(this.settings);
+  }
+
+  knownIcon(id: string): boolean {
+    this.iconIds ??= new Set(getIconIds());
+    return this.iconIds.has(id) || this.iconIds.has(`lucide-${id}`);
+  }
+
+  row(file: TAbstractFile): Row {
+    if (!(file instanceof TFile)) return { path: file.path };
+    const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    return { path: file.path, file: { ctime: file.stat.ctime, mtime: file.stat.mtime, frontmatter } };
+  }
+
+  exportSettings() {
+    new ExportModal(this.app, this.settings).open();
+  }
+
+  importSettings(done?: () => void) {
+    new ImportModal(this.app, this.settings, async (next) => {
+      this.settings = next;
+      await this.saveSettings();
+      done?.();
+    }).open();
+  }
+
+  private async setRows(base: Settings["base"], appearance: Settings["appearance"]) {
+    Object.assign(this.settings, { base, appearance });
+    await this.saveSettings();
+  }
+
+  /**
+   * After a rename, or a delete when `to` is null. Memory changes at once, the save follows shortly.
+   * Saves only when a record really changed. Always redraws, since inheritance may differ.
+   */
+  private followVault(target: TAbstractFile, from: string, to: string | null) {
+    const { base, appearance } = this.settings;
+    let changed: boolean;
+    if (target instanceof TFile) {
+      // Both records must be visited, hence no `||` between the calls.
+      const moved = [moveFile(base, from, to), moveFile(appearance, from, to)];
+      changed = moved.includes(true);
+    } else {
+      const move = <T>(choices: Record<string, T>) =>
+        to === null ? deleteChoices(choices, from) : renameChoices(choices, from, to);
+      const next = { base: move(base), appearance: move(appearance) };
+      changed = next.base !== base || next.appearance !== appearance;
+      Object.assign(this.settings, next);
+    }
+    this.explorer.refreshAll();
+    // The timer is not restarted, so a long run of events still saves regularly.
+    if (changed) this.pendingSave ??= window.setTimeout(() => void this.flushSave(), SAVE_DELAY_MS);
+  }
+
+  /** `null` resets: the rows inherit again. */
+  private applyChoice(files: TAbstractFile[], choice: BaseChoice | null) {
+    const base = setBase(this.settings.base, files.map((f) => f.path), choice);
+    void this.setRows(base, this.settings.appearance);
+  }
+
+  private pickColor(files: TAbstractFile[]) {
+    const current = files.length === 1 ? this.settings.base[files[0].path] : undefined;
+    new ColorModal(this.app, `Base color for ${nameOf(files)}`, current, (c) => this.applyChoice(files, c)).open();
+  }
+
+  private pickAppearance(files: TAbstractFile[]) {
+    const paths = files.map((f) => f.path);
+    const own = paths.map((path) =>
+      Object.prototype.hasOwnProperty.call(this.settings.appearance, path) ? this.settings.appearance[path] : {},
+    );
+    new AppearanceModal(this.app, `Appearance for ${nameOf(files)}`, own, (patch) => {
+      void this.setRows(this.settings.base, setAppearance(this.settings.appearance, paths, patch));
+    }).open();
+  }
+
+  private why(file: TAbstractFile) {
+    new WhyModal(this.app, this.row(file), this.settings).open();
+  }
+
+  private addCommands() {
+    const forActiveNote = (id: string, name: string, run: (file: TFile) => void) =>
+      this.addCommand({
+        id,
+        name,
+        checkCallback: (checking) => {
+          const file = this.app.workspace.getActiveFile();
+          if (!file) return false;
+          if (!checking) run(file);
+          return true;
+        },
+      });
+    forActiveNote("set-base-color", "Set base color for active note", (f) => this.pickColor([f]));
+    forActiveNote("set-appearance", "Set appearance for active note", (f) => this.pickAppearance([f]));
+    forActiveNote("why-this-color", "Why this color? for active note", (f) => this.why(f));
+    this.addCommand({ id: "export-settings", name: "Export settings", callback: () => this.exportSettings() });
+    this.addCommand({ id: "import-settings", name: "Import settings", callback: () => this.importSettings() });
+  }
+
+  private addMenus() {
+    const fill = (menu: Menu, files: TAbstractFile[]) => {
+      const item = (title: string, icon: string, run: () => void) =>
+        menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
+      item("Set base color", "palette", () => this.pickColor(files));
+      item("Turn base color off", "ban", () => this.applyChoice(files, OFF));
+      item("Reset base color", "rotate-ccw", () => this.applyChoice(files, null));
+      item("Appearance", "paintbrush", () => this.pickAppearance(files));
+      if (files.length === 1) item("Why this color?", "help-circle", () => this.why(files[0]));
+    };
+    const add = (menu: Menu, selected: TAbstractFile[]) => {
+      // The vault root has no parent and cannot be colored.
+      const files = selected.filter((f) => f instanceof TFile || (f instanceof TFolder && f.parent));
+      if (files.length === 0) return;
+      menu.addItem((entry: WithSubmenu) => {
+        entry.setTitle("Litmus").setIcon("palette");
+        if (entry.setSubmenu) return fill(entry.setSubmenu(), files);
+        // Without submenu support, the entry opens the same items as a second menu.
+        entry.onClick((event) => {
+          const next = new Menu();
+          fill(next, files);
+          const target = event.target as HTMLElement;
+          const { left, bottom } = target.getBoundingClientRect();
+          const at = "clientX" in event ? { x: event.clientX, y: event.clientY } : { x: left, y: bottom };
+          next.showAtPosition(at, target.ownerDocument);
+        });
+      });
+    };
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => add(menu, [file])));
+    this.registerEvent(this.app.workspace.on("files-menu", (menu, files) => add(menu, files)));
+  }
+}
+
+const nameOf = (files: TAbstractFile[]) => (files.length === 1 ? files[0].name : `${files.length} items`);

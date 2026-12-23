@@ -1,0 +1,176 @@
+// Settings shape, defaults and validation. Pure: no `obsidian` import.
+
+export const THEME_COLORS = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] as const;
+
+/** A theme color name, or a custom "#rrggbb". */
+export type Color = string;
+/** A stored base choice: a color, or "off". No entry means "inherit". */
+export type BaseChoice = Color;
+export type BaseChoices = Record<string, BaseChoice>;
+export const OFF = "off";
+
+export const SIGNAL_TYPES = ["none", "modified", "created", "date", "value"] as const;
+export type SignalType = (typeof SIGNAL_TYPES)[number];
+
+export const FILLS = ["background", "top", "bottom", "text"] as const;
+export type Fill = (typeof FILLS)[number];
+export const STRENGTHS = ["soft", "bold"] as const;
+export type Strength = (typeof STRENGTHS)[number];
+/** How a row with only one of the two colors is drawn. */
+export const SINGLE_COLORS = ["fade", "solid"] as const;
+export type SingleColor = (typeof SINGLE_COLORS)[number];
+export const SINGLE_COLOR_NAMES: Record<SingleColor, string> = { fade: "Fade", solid: "Solid" };
+/** A row's own override. A missing field means "Default". */
+export interface Appearance {
+  fill?: Fill;
+  strength?: Strength;
+}
+export type AppearanceOverrides = Record<string, Appearance>;
+
+export const FILL_NAMES: Record<Fill, string> = {
+  background: "Background",
+  top: "Top stripe",
+  bottom: "Bottom stripe",
+  text: "Text",
+};
+export const STRENGTH_NAMES: Record<Strength, string> = { soft: "Soft", bold: "Bold" };
+
+export function isFill(value: unknown): value is Fill {
+  return (FILLS as readonly unknown[]).includes(value);
+}
+
+export function isStrength(value: unknown): value is Strength {
+  return (STRENGTHS as readonly unknown[]).includes(value);
+}
+
+export function isSingleColor(value: unknown): value is SingleColor {
+  return (SINGLE_COLORS as readonly unknown[]).includes(value);
+}
+
+export interface ValueEntry {
+  value: string;
+  color: Color;
+  badge: string;
+  /** An Obsidian icon id, or "". */
+  icon: string;
+}
+
+export interface Settings {
+  base: BaseChoices;
+  signal: SignalType;
+  freshColor: Color;
+  staleColor: Color;
+  overdueColor: Color;
+  soonColor: Color;
+  ageDays: number;
+  soonDays: number;
+  dateProperty: string;
+  valueProperty: string;
+  values: ValueEntry[];
+  appearance: AppearanceOverrides;
+  fill: Fill;
+  strength: Strength;
+  autoIcons: boolean;
+  singleColor: SingleColor;
+  /** Strength of the soft background tint, in percent. */
+  tint: number;
+}
+
+export const TINT_MIN = 5;
+export const TINT_MAX = 60;
+
+/** A fresh copy on every call, so nothing mutable is ever shared. */
+export function defaultSettings(): Settings {
+  return {
+    base: {},
+    signal: "modified",
+    freshColor: "green",
+    staleColor: "#888888",
+    overdueColor: "red",
+    soonColor: "orange",
+    ageDays: 30,
+    soonDays: 7,
+    dateProperty: "due",
+    valueProperty: "status",
+    values: [
+      { value: "blocked", color: "red", badge: "!", icon: "" },
+      { value: "in-progress", color: "yellow", badge: "", icon: "" },
+      { value: "done", color: "green", badge: "", icon: "" },
+    ],
+    appearance: {},
+    fill: "background",
+    strength: "soft",
+    autoIcons: false,
+    singleColor: "fade",
+    tint: 25,
+  };
+}
+
+export function isColor(value: unknown): value is Color {
+  return (
+    typeof value === "string" &&
+    ((THEME_COLORS as readonly string[]).includes(value) || /^#[0-9a-f]{6}$/i.test(value))
+  );
+}
+
+export function trimBadge(badge: string): string {
+  return Array.from(badge.trim()).slice(0, 3).join("");
+}
+
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeAppearance(data: Record<string, unknown>): AppearanceOverrides {
+  const entries: [string, Appearance][] = [];
+  for (const [path, raw] of Object.entries(data)) {
+    if (!isObject(raw)) continue;
+    const own: Appearance = {};
+    if (isFill(raw.fill)) own.fill = raw.fill;
+    if (isStrength(raw.strength)) own.strength = raw.strength;
+    if (own.fill || own.strength) entries.push([path, own]);
+  }
+  // fromEntries creates plain own properties, even for a key such as "__proto__".
+  return Object.fromEntries(entries);
+}
+
+/** Turns untrusted data into valid settings, falling back field by field. */
+export function normalizeSettings(data: unknown, fallback: Settings = defaultSettings()): Settings {
+  const out: Settings = JSON.parse(JSON.stringify(fallback));
+  if (!isObject(data)) return out;
+
+  if (isObject(data.base)) {
+    out.base = Object.fromEntries(
+      Object.entries(data.base).filter((e): e is [string, string] => e[1] === OFF || isColor(e[1])),
+    );
+  }
+  if (isObject(data.appearance)) out.appearance = normalizeAppearance(data.appearance);
+  if (isFill(data.fill)) out.fill = data.fill;
+  if (isStrength(data.strength)) out.strength = data.strength;
+  if (typeof data.autoIcons === "boolean") out.autoIcons = data.autoIcons;
+  if (isSingleColor(data.singleColor)) out.singleColor = data.singleColor;
+  if ((SIGNAL_TYPES as readonly unknown[]).includes(data.signal)) out.signal = data.signal as SignalType;
+  for (const key of ["freshColor", "staleColor", "overdueColor", "soonColor"] as const) {
+    const v = data[key];
+    if (isColor(v)) out[key] = v;
+  }
+  for (const key of ["dateProperty", "valueProperty"] as const) {
+    const v = data[key];
+    if (typeof v === "string") out[key] = v;
+  }
+  const num = (v: unknown, min: number, max: number, fallback: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+  out.ageDays = num(data.ageDays, 1, 36500, out.ageDays);
+  out.soonDays = num(data.soonDays, 0, 36500, out.soonDays);
+  out.tint = num(data.tint, TINT_MIN, TINT_MAX, out.tint);
+
+  if (Array.isArray(data.values)) {
+    out.values = data.values.filter(isObject).map((e) => ({
+      value: typeof e.value === "string" ? e.value : "",
+      color: isColor(e.color) ? e.color : "blue",
+      badge: typeof e.badge === "string" ? trimBadge(e.badge) : "",
+      icon: typeof e.icon === "string" ? e.icon.trim() : "",
+    }));
+  }
+  return out;
+}

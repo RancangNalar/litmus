@@ -1,0 +1,264 @@
+// The only file that touches File Explorer DOM.
+import { setIcon } from "obsidian";
+import type { App } from "obsidian";
+import { BLACK, over, rgb, textOn } from "./contrast.ts";
+import type { Rgba } from "./contrast.ts";
+import type { RowStyle } from "./resolve.ts";
+
+const ROWS = ".nav-file-title[data-path], .nav-folder-title[data-path]";
+const CONTENT = ":scope > .nav-file-title-content, :scope > .nav-folder-title-content";
+/** How solid a bold background is. */
+const BOLD_OPACITY = 0.9;
+
+/**
+ * Turns CSS colors (theme variables, blends) into numbers, beside one pane and in its own window.
+ * Answers are kept until `reset`, because reading a computed style forces the page to restyle.
+ */
+class ColorReader {
+  private pane: HTMLElement;
+  private probe: HTMLElement | null = null;
+  private context: CanvasRenderingContext2D | null = null;
+  private cache = new Map<string, Rgba>();
+  private paneColor: Rgba | null = null;
+
+  constructor(pane: HTMLElement) {
+    this.pane = pane;
+  }
+
+  get background(): Rgba {
+    return (this.paneColor ??= this.paneBackground());
+  }
+
+  read(css: string): Rgba {
+    let color = this.cache.get(css);
+    if (!color) {
+      const doc = this.pane.ownerDocument;
+      // Beside the pane: sees colors a theme sets for the sidebar only, yet is not observed, so it cannot retrigger a paint.
+      this.probe ??= (this.pane.parentElement ?? doc.body).createSpan({ cls: "litmus-probe" });
+      this.probe.style.color = css;
+      color = this.pixel(doc.defaultView?.getComputedStyle(this.probe).color ?? "");
+      this.cache.set(css, color);
+    }
+    return color;
+  }
+
+  /** Call after anything that can change what the theme's colors look like. */
+  reset(): void {
+    this.cache.clear();
+    this.paneColor = null;
+    this.context = null;
+  }
+
+  done(): void {
+    this.probe?.remove();
+    this.probe = null;
+  }
+
+  private pixel(css: string): Rgba {
+    this.context ??= this.pane.ownerDocument.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const context = this.context;
+    if (!context) return BLACK;
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = css;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    return { r, g, b, a: a / 255 };
+  }
+
+  private paneBackground(): Rgba {
+    const win = this.pane.ownerDocument.defaultView;
+    for (let el: HTMLElement | null = this.pane; el && win; el = el.parentElement) {
+      const color = this.pixel(win.getComputedStyle(el).backgroundColor);
+      if (color.a > 0.99) return color;
+    }
+    return this.read("var(--background-secondary)");
+  }
+}
+
+/** Writes Litmus styles to rows. Touches the DOM only where something differs. */
+export class Painter {
+  private reader: ColorReader;
+
+  constructor(pane: HTMLElement, reader = new ColorReader(pane)) {
+    this.reader = reader;
+  }
+
+  /** `null` removes everything Litmus added. */
+  paint(row: HTMLElement, style: RowStyle | null): void {
+    const colored = style !== null && (style.left !== null || style.right !== null);
+    const bold = colored && style.strength === "bold";
+    let left = style?.left ?? null;
+    let right = style?.right ?? null;
+    let text: string | null = null;
+    if (bold && style.fill === "background") {
+      const reader = this.reader;
+      const solid = (css: string | null) =>
+        css ? over(reader.read(css), reader.background, BOLD_OPACITY) : reader.background;
+      const [from, to] = [solid(left), solid(right)];
+      [left, right, text] = [rgb(from), rgb(to), rgb(textOn(from, to))];
+    }
+
+    const toggle = (name: string, on: boolean) => row.classList.toggle(name, on);
+    toggle("litmus-row", style !== null);
+    toggle("litmus-bg", colored && style.fill === "background");
+    toggle("litmus-top", colored && style.fill === "top");
+    toggle("litmus-bottom", colored && style.fill === "bottom");
+    toggle("litmus-text", colored && style.fill === "text");
+    toggle("litmus-bold", bold);
+
+    const variable = (name: string, value: string | null) => {
+      if (row.style.getPropertyValue(name) === (value ?? "")) return;
+      if (value) row.style.setProperty(name, value);
+      else row.style.removeProperty(name);
+    };
+    variable("--litmus-left", left);
+    variable("--litmus-right", right);
+    variable("--litmus-on", text);
+    variable("--litmus-tint", colored ? `${style.tint}%` : null);
+    variable("--litmus-icon", style?.iconColor ?? null);
+
+    const badge = style?.badge || null;
+    if (row.getAttribute("data-litmus-badge") !== badge) {
+      if (badge) row.setAttribute("data-litmus-badge", badge);
+      else row.removeAttribute("data-litmus-badge");
+    }
+    this.icon(row, style?.icon ?? null);
+  }
+
+  done(): void {
+    this.reader.done();
+  }
+
+  private icon(row: HTMLElement, id: string | null): void {
+    const old = row.querySelector<HTMLElement>(":scope > .litmus-icon");
+    const content = row.querySelector<HTMLElement>(CONTENT);
+    // "Somewhere before the name" is enough: insisting on adjacency could fight another plugin.
+    const inPlace = old && content && old.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (inPlace && old.getAttribute("data-litmus-icon") === id) return;
+    old?.remove();
+    if (!id || !content) return;
+    const icon = row.ownerDocument.createElement("span");
+    icon.className = "litmus-icon";
+    icon.setAttribute("data-litmus-icon", id);
+    icon.setAttribute("aria-hidden", "true");
+    setIcon(icon, id);
+    // An unknown id draws nothing: leave the row without an icon.
+    if (icon.firstElementChild) row.insertBefore(icon, content);
+  }
+}
+
+interface Watch {
+  observer: MutationObserver;
+  colors: ColorReader;
+  /** The pending animation frame, and the window it was requested from. */
+  frame: { win: Window; id: number } | null;
+}
+
+export class Explorer {
+  private app: App;
+  private styleFor: (path: string) => RowStyle | null;
+  private watches = new Map<HTMLElement, Watch>();
+  /** Every row carrying our styles, including ones Obsidian has unmounted. */
+  private painted = new Set<HTMLElement>();
+
+  constructor(app: App, styleFor: (path: string) => RowStyle | null) {
+    this.app = app;
+    this.styleFor = styleFor;
+  }
+
+  /** Watches explorers that appeared, forgets ones that closed, and redraws. */
+  sync(): void {
+    const roots = new Set(
+      this.app.workspace.getLeavesOfType("file-explorer").map((leaf) => {
+        // The parent survives when a deferred view is swapped for the real one.
+        return leaf.view.containerEl.parentElement ?? leaf.view.containerEl;
+      }),
+    );
+    for (const [root, watch] of this.watches) {
+      // A frame requested from a window that has since closed would never run.
+      this.cancel(watch);
+      if (!roots.has(root)) {
+        watch.observer.disconnect();
+        this.watches.delete(root);
+      }
+    }
+    for (const root of roots) {
+      if (!this.watches.has(root)) this.watch(root);
+    }
+    // A pane may have moved somewhere the theme colors it differently.
+    this.restyle();
+  }
+
+  /** Redraws after the theme's colors may have changed. */
+  restyle(): void {
+    for (const watch of this.watches.values()) watch.colors.reset();
+    this.refreshAll();
+  }
+
+  refreshAll(): void {
+    for (const [root, watch] of this.watches) this.schedule(root, watch);
+  }
+
+  refreshPath(paths: string[]): void {
+    const wanted = new Set(paths);
+    for (const [root, watch] of this.watches) this.paint(root, watch, wanted);
+  }
+
+  destroy(): void {
+    for (const watch of this.watches.values()) {
+      watch.observer.disconnect();
+      this.cancel(watch);
+    }
+    this.watches.clear();
+    for (const row of this.painted) new Painter(row).paint(row, null);
+    this.painted.clear();
+  }
+
+  private watch(root: HTMLElement): void {
+    // Use the element's own window so that pop-out windows work.
+    const win = (root.ownerDocument.defaultView ?? window) as Window & typeof globalThis;
+    const watch: Watch = {
+      observer: new win.MutationObserver(() => this.schedule(root, watch)),
+      colors: new ColorReader(root),
+      frame: null,
+    };
+    // Only adding or removing an icon can retrigger this. The repaint then finds nothing to change and stops.
+    watch.observer.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-path"],
+    });
+    this.watches.set(root, watch);
+  }
+
+  private schedule(root: HTMLElement, watch: Watch): void {
+    if (watch.frame) return;
+    const win = root.ownerDocument.defaultView ?? window;
+    const id = win.requestAnimationFrame(() => {
+      watch.frame = null;
+      this.paint(root, watch);
+    });
+    watch.frame = { win, id };
+  }
+
+  private cancel(watch: Watch): void {
+    watch.frame?.win.cancelAnimationFrame(watch.frame.id);
+    watch.frame = null;
+  }
+
+  private paint(root: HTMLElement, watch: Watch, only?: Set<string>): void {
+    const painter = new Painter(root, watch.colors);
+    root.querySelectorAll<HTMLElement>(ROWS).forEach((row) => {
+      const path = row.getAttribute("data-path") ?? "";
+      if (only && !only.has(path)) return;
+      const style = this.styleFor(path);
+      // Leave rows we never touched alone.
+      if (!style && !this.painted.has(row)) return;
+      painter.paint(row, style);
+      if (style) this.painted.add(row);
+      else this.painted.delete(row);
+    });
+    painter.done();
+  }
+}

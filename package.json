@@ -1,0 +1,25 @@
+{
+  "name": "litmus",
+  "version": "0.2.0",
+  "description": "Obsidian plugin: File Explorer rows get a gradient, base color on the left and a live signal color on the right.",
+  "main": "main.js",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
+    "test": "node --test test/*.test.ts",
+    "gallery": "node scripts/gallery.mjs",
+    "media": "node scripts/media.mjs",
+    "bench": "node scripts/bench.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "lucide-static": "^1.96.0",
+    "obsidian": "^1.16.0",
+    "tslib": "^2.6.0",
+    "typescript": "^5.6.0"
+  }
+}

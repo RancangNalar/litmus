@@ -1,0 +1,13 @@
+node_modules/
+/main.js
+*.map
+.env.local
+demo-vault/.obsidian/plugins/litmus/main.js
+demo-vault/.obsidian/plugins/litmus/manifest.json
+demo-vault/.obsidian/plugins/litmus/styles.css
+demo-vault/.obsidian/workspace*.json
+CLAUDE.local.md
+demo-vault/.obsidian/app.json
+demo-vault/.obsidian/appearance.json
+demo-vault/.obsidian/core-plugins.json
+Scratch/

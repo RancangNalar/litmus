@@ -1,0 +1,199 @@
+/* Fills are background images, so the theme's hover, selection and focus colors stay underneath.
+   Stripes are clipped by the row's own rounded corners and take no space. */
+.litmus-row {
+  --litmus-from: var(--litmus-left, transparent);
+  --litmus-to: var(--litmus-right, transparent);
+}
+
+.nav-file-title.litmus-bg,
+.nav-folder-title.litmus-bg {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--litmus-from) var(--litmus-tint, 25%), transparent),
+    color-mix(in srgb, var(--litmus-to) var(--litmus-tint, 25%), transparent)
+  );
+}
+
+.nav-file-title.litmus-top,
+.nav-folder-title.litmus-top,
+.nav-file-title.litmus-bottom,
+.nav-folder-title.litmus-bottom {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--litmus-from) 55%, transparent),
+    color-mix(in srgb, var(--litmus-to) 55%, transparent)
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+  background-position: top;
+}
+
+.nav-file-title.litmus-bottom,
+.nav-folder-title.litmus-bottom {
+  background-position: bottom;
+}
+
+.nav-file-title.litmus-top.litmus-bold,
+.nav-folder-title.litmus-top.litmus-bold,
+.nav-file-title.litmus-bottom.litmus-bold,
+.nav-folder-title.litmus-bottom.litmus-bold {
+  background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
+}
+
+/* Bold background: the ends are solid colors computed at paint time. */
+.nav-file-title.litmus-row.litmus-bg.litmus-bold,
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold {
+  background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
+  color: var(--litmus-on);
+}
+
+.litmus-row.litmus-bg.litmus-bold > *,
+.litmus-row.litmus-bg.litmus-bold[data-litmus-badge]::after {
+  color: inherit;
+}
+
+/* The solid gradient hides the theme's row backgrounds, so these replace them. */
+.nav-file-title.litmus-row.litmus-bg.litmus-bold:hover,
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:hover {
+  box-shadow: inset 0 0 0 1px var(--litmus-on);
+}
+
+.nav-file-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected),
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected) {
+  box-shadow: inset 0 0 0 2px var(--litmus-on);
+  font-weight: var(--font-semibold);
+}
+
+.nav-file-title.litmus-row.litmus-bg.litmus-bold:is(.has-focus, :focus-visible),
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.has-focus, :focus-visible) {
+  outline: 2px dashed var(--litmus-on);
+  outline-offset: -3px;
+}
+
+/* Text fill, except while the name is being edited. */
+.litmus-text:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content):not([contenteditable="true"]) {
+  --litmus-start: var(--litmus-left, var(--nav-item-color));
+  --litmus-end: var(--litmus-right, var(--nav-item-color));
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--litmus-start) 65%, var(--text-normal)),
+    color-mix(in srgb, var(--litmus-end) 65%, var(--text-normal))
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.litmus-text.litmus-bold:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content):not([contenteditable="true"]) {
+  background-image: linear-gradient(to right, var(--litmus-start), var(--litmus-end));
+}
+
+.litmus-icon {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  margin-inline-end: var(--size-4-1);
+  color: var(--litmus-icon, inherit);
+  --icon-size: var(--icon-xs);
+}
+
+.litmus-row.litmus-bg.litmus-bold > .litmus-icon {
+  color: inherit;
+}
+
+@media (forced-colors: active) {
+  .litmus-row.litmus-bg.litmus-bold {
+    background-image: none !important;
+  }
+
+  .litmus-row.litmus-text > :is(.nav-file-title-content, .nav-folder-title-content) {
+    background-image: none !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+}
+
+.litmus-row[data-litmus-badge]::after {
+  content: attr(data-litmus-badge);
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Lets a long name shrink instead of pushing the badge out. */
+.litmus-row[data-litmus-badge] > .nav-file-title-content {
+  min-width: 0;
+}
+
+.litmus-swatch {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 50%;
+  background-color: var(--litmus-swatch, transparent);
+}
+
+.litmus-colors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+.litmus-color[aria-pressed="true"] {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.litmus-why {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: var(--size-4-3);
+}
+
+.litmus-why-path {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.litmus-value .setting-item-info {
+  display: none;
+}
+
+.litmus-value .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.litmus-badge-input {
+  width: 6em;
+}
+
+.litmus-icon-input {
+  width: 9em;
+}
+
+.litmus-swatch-blank {
+  visibility: hidden;
+}
+
+.litmus-probe {
+  display: none;
+}
+
+.litmus-import {
+  width: 100%;
+  margin-bottom: var(--size-4-2);
+  resize: vertical;
+}
+
+.litmus-sample {
+  display: flex;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+}

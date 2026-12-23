@@ -1,0 +1,26 @@
+/* A small stand-in for Obsidian's theme: default palette and File Explorer row metrics. */
+.theme-light {
+  --color-red: #e93147; --color-orange: #ec7500; --color-yellow: #e0ac00; --color-green: #08b94e;
+  --color-cyan: #00bfbc; --color-blue: #086ddd; --color-purple: #7852ee; --color-pink: #d53984;
+  --background-primary: #ffffff; --background-secondary: #f6f6f6; --background-modifier-border: #e0e0e0;
+  --text-normal: #222222; --text-muted: #5c5c5c; --nav-item-color: #4a4a4a;
+}
+.theme-dark {
+  --color-red: #fb464c; --color-orange: #e9973f; --color-yellow: #e0de71; --color-green: #44cf6e;
+  --color-cyan: #53dfdd; --color-blue: #027aff; --color-purple: #a882ff; --color-pink: #fa99cd;
+  --background-primary: #1e1e1e; --background-secondary: #262626; --background-modifier-border: #363636;
+  --text-normal: #dadada; --text-muted: #b3b3b3; --nav-item-color: #c2c2c2;
+}
+.theme-light, .theme-dark {
+  --size-4-1: 4px; --size-4-2: 8px; --icon-xs: 14px; --radius-s: 4px; --font-ui-smaller: 12px; --font-semibold: 600;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+body { margin: 0; font: 13px/1.4 "Segoe UI", Inter, system-ui, sans-serif; }
+.nav-file-title, .nav-folder-title {
+  display: flex; align-items: center; margin-bottom: 2px; padding: 4px 8px;
+  border-radius: var(--radius-s); color: var(--nav-item-color); white-space: nowrap; overflow: hidden;
+}
+.nav-file-title-content, .nav-folder-title-content { overflow: hidden; text-overflow: ellipsis; }
+.nav-folder-children { padding-left: 12px; }
+.svg-icon { width: var(--icon-size, 16px); height: var(--icon-size, 16px); }

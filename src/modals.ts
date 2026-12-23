@@ -1,0 +1,230 @@
+import { Modal, Setting } from "obsidian";
+import type { App } from "obsidian";
+import { FILLS, FILL_NAMES, STRENGTHS, STRENGTH_NAMES, THEME_COLORS, isColor, isFill, isStrength } from "./data.ts";
+import type { Appearance, Color, Settings } from "./data.ts";
+import type { AppearancePatch } from "./paths.ts";
+import { cssColor, describeSingle, resolveRow } from "./resolve.ts";
+import type { BaseResult, Paint, Row, SignalReason, Sourced } from "./resolve.ts";
+
+/** A small round sample. An empty swatch stands for "transparent". */
+export function swatch(parent: HTMLElement, paint: Paint | null): HTMLElement {
+  const el = parent.createSpan({ cls: "litmus-swatch" });
+  const color = cssColor(paint);
+  if (color) el.style.setProperty("--litmus-swatch", color);
+  return el;
+}
+
+export class ColorModal extends Modal {
+  private heading: string;
+  private current: Color | undefined;
+  private onPick: (color: Color) => void;
+
+  constructor(app: App, heading: string, current: Color | undefined, onPick: (color: Color) => void) {
+    super(app);
+    this.heading = heading;
+    this.current = current;
+    this.onPick = onPick;
+  }
+
+  onOpen() {
+    this.setTitle(this.heading);
+    const grid = this.contentEl.createDiv({ cls: "litmus-colors" });
+    for (const name of THEME_COLORS) {
+      const button = grid.createEl("button", { cls: "litmus-color" });
+      swatch(button, { color: name });
+      button.createSpan({ text: name[0].toUpperCase() + name.slice(1) });
+      button.setAttribute("aria-pressed", String(name === this.current));
+      button.addEventListener("click", () => this.pick(name));
+      if (name === this.current) button.focus();
+    }
+
+    let hex = this.current?.startsWith("#") ? this.current : "";
+    const custom = new Setting(this.contentEl).setName("Custom color").setDesc("Hex, such as #3a7bd5");
+    custom.addText((text) => {
+      text.setPlaceholder("#rrggbb").setValue(hex);
+      text.onChange((v) => (hex = v.trim()));
+      text.inputEl.setAttribute("aria-label", "Custom hex color");
+      text.inputEl.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        this.pickHex(hex, custom);
+      });
+    });
+    custom.addButton((b) => b.setButtonText("Use").onClick(() => this.pickHex(hex, custom)));
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  private pickHex(hex: string, setting: Setting) {
+    const value = hex.startsWith("#") ? hex : `#${hex}`;
+    if (isColor(value)) this.pick(value.toLowerCase());
+    else setting.setDesc("Enter six hex digits, such as #3a7bd5");
+  }
+
+  private pick(color: Color) {
+    this.close();
+    this.onPick(color);
+  }
+}
+
+function describeBase(base: BaseResult): string {
+  switch (base.source) {
+    case "own":
+      return `${base.color}, chosen on this row.`;
+    case "inherited":
+      return `${base.color}, inherited from "${base.from}".`;
+    case "off":
+      return `No color: base color is turned off on "${base.from}".`;
+    case "none":
+      return "No color: nothing is chosen here or on a parent folder.";
+  }
+}
+
+function describeSignal(reason: SignalReason): string {
+  switch (reason.type) {
+    case "none":
+      return "No color: the signal is set to none.";
+    case "folder":
+      return "No color: signals apply to files only.";
+    case "modified":
+    case "created": {
+      const verb = reason.type === "modified" ? "Last modified" : "Created";
+      const days = Math.floor(reason.days);
+      const age = days === 0 ? "less than a day ago" : `${days} day${days === 1 ? "" : "s"} ago`;
+      return `${verb} ${age}: ${Math.round(reason.mix * 100)}% of the way from fresh to stale.`;
+    }
+    case "date": {
+      const name = `"${reason.property}"`;
+      if (!("date" in reason)) {
+        return reason.state === "missing"
+          ? `No color: ${name} is not set.`
+          : `No color: ${name} is not a date (YYYY-MM-DD).`;
+      }
+      const n = Math.abs(reason.daysUntil);
+      const days = `${n} day${n === 1 ? "" : "s"}`;
+      const when = n === 0 ? "today" : reason.daysUntil < 0 ? `${days} ago` : `in ${days}`;
+      const lead = { overdue: "Overdue", soon: "Due soon", later: "No color yet" }[reason.state];
+      return `${lead}: ${name} is ${reason.date} (${when}).`;
+    }
+    case "value": {
+      const name = `"${reason.property}"`;
+      if (!("value" in reason)) {
+        return reason.state === "missing"
+          ? `No color: ${name} is not set.`
+          : `No color: ${name} matches nothing in the value list.`;
+      }
+      return `${name} matches "${reason.value}".`;
+    }
+  }
+}
+
+/** Dropdown values that are not a fill or strength. */
+const DEFAULT = "default";
+const MIXED = "mixed";
+
+export class AppearanceModal extends Modal {
+  private heading: string;
+  private own: Appearance[];
+  private onSave: (patch: AppearancePatch) => void;
+
+  constructor(app: App, heading: string, own: Appearance[], onSave: (patch: AppearancePatch) => void) {
+    super(app);
+    this.heading = heading;
+    this.own = own;
+    this.onSave = onSave;
+  }
+
+  onOpen() {
+    this.setTitle(this.heading);
+    // Only fields the user changes end up in the patch.
+    const patch: AppearancePatch = {};
+    this.field("Fill", "fill", FILLS, FILL_NAMES, (v) => {
+      if (v === MIXED) delete patch.fill;
+      else patch.fill = isFill(v) ? v : null;
+    });
+    this.field("Strength", "strength", STRENGTHS, STRENGTH_NAMES, (v) => {
+      if (v === MIXED) delete patch.strength;
+      else patch.strength = isStrength(v) ? v : null;
+    });
+    new Setting(this.contentEl).addButton((b) =>
+      b
+        .setButtonText("Save")
+        .setCta()
+        .onClick(() => {
+          this.close();
+          this.onSave(patch);
+        }),
+    );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  private field<T extends string>(
+    label: string,
+    key: keyof Appearance,
+    options: readonly T[],
+    names: Record<T, string>,
+    change: (value: string) => void,
+  ) {
+    const current = new Set(this.own.map((a) => a[key] ?? DEFAULT));
+    new Setting(this.contentEl).setName(label).addDropdown((d) => {
+      if (current.size > 1) d.addOption(MIXED, "Mixed (keep as is)");
+      d.addOption(DEFAULT, "Default");
+      for (const option of options) d.addOption(option, names[option]);
+      d.setValue(current.size > 1 ? MIXED : [...current][0]);
+      d.onChange(change);
+    });
+  }
+}
+
+function describeSetting<T>(setting: Sourced<T>, name: string): string {
+  switch (setting.source) {
+    case "own":
+      return `${name}, chosen on this row.`;
+    case "inherited":
+      return `${name}, inherited from "${setting.from}".`;
+    case "default":
+      return `${name}, the vault default.`;
+  }
+}
+
+export class WhyModal extends Modal {
+  private row: Row;
+  private settings: Settings;
+
+  constructor(app: App, row: Row, settings: Settings) {
+    super(app);
+    this.row = row;
+    this.settings = settings;
+  }
+
+  onOpen() {
+    this.setTitle("Why this color?");
+    this.contentEl.createEl("p", { text: this.row.path, cls: "litmus-why-path" });
+    const { base, signal, appearance } = resolveRow(this.row, this.settings, Date.now());
+    this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base));
+    this.line("Right (signal)", signal.paint, describeSignal(signal.reason));
+    const { fill, strength } = appearance;
+    const single = describeSingle(base, signal, fill.value, this.settings);
+    if (single) this.line("Single color", null, single);
+    this.line("Fill", null, describeSetting(fill, FILL_NAMES[fill.value]));
+    this.line("Strength", null, describeSetting(strength, STRENGTH_NAMES[strength.value]));
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  private line(label: string, paint: Paint | null, text: string) {
+    const line = this.contentEl.createDiv({ cls: "litmus-why" });
+    const dot = swatch(line, paint);
+    if (label !== "Left (base)" && label !== "Right (signal)") dot.addClass("litmus-swatch-blank");
+    const body = line.createDiv();
+    body.createEl("strong", { text: label });
+    body.createDiv({ text });
+  }
+}
