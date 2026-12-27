@@ -16,7 +16,7 @@ const SOFT_TEXT = 0.65;
  * Turns CSS colors (theme variables, blends) into numbers, beside one pane and in its own window.
  * Answers are kept until `reset`, because reading a computed style forces the page to restyle.
  */
-class ColorReader {
+export class ColorReader {
   private pane: HTMLElement;
   private probe: HTMLElement | null = null;
   private context: CanvasRenderingContext2D | null = null;
@@ -77,6 +77,13 @@ class ColorReader {
   }
 }
 
+export interface PaintOptions {
+  /** Whether to draw Litmus automatic icons. False for Bookmarks and Tabs. */
+  icon?: boolean;
+  /** Positive pixel indent offset for File Explorer rows, or null when disabled. */
+  indent?: number | null;
+}
+
 /** Writes Litmus styles to rows. Touches the DOM only where something differs. */
 export class Painter {
   private reader: ColorReader;
@@ -86,7 +93,9 @@ export class Painter {
   }
 
   /** `null` removes everything Litmus added. */
-  paint(row: HTMLElement, style: RowStyle | null): void {
+  paint(row: HTMLElement, style: RowStyle | null, options: PaintOptions = {}): void {
+    const showIcon = options.icon !== false;
+    const indent = options.indent ?? null;
     const colored = style !== null && (style.left !== null || style.right !== null);
     const bold = colored && style.strength === "bold";
     let left = style?.left ?? null;
@@ -120,6 +129,7 @@ export class Painter {
     toggle("litmus-bottom", colored && style.fill === "bottom");
     toggle("litmus-text", colored && style.fill === "text");
     toggle("litmus-bold", bold);
+    toggle("litmus-indented", colored && style.fill !== "text" && indent !== null);
 
     const variable = (name: string, value: string | null) => {
       if (row.style.getPropertyValue(name) === (value ?? "")) return;
@@ -131,13 +141,14 @@ export class Painter {
     variable("--litmus-on", text);
     variable("--litmus-tint", colored ? `${style.tint}%` : null);
     variable("--litmus-icon", style?.iconColor ?? null);
+    variable("--litmus-indent", colored && style.fill !== "text" && indent !== null && indent > 0 ? `${indent}px` : null);
 
     const badge = style?.badge || null;
     if (row.getAttribute("data-litmus-badge") !== badge) {
       if (badge) row.setAttribute("data-litmus-badge", badge);
       else row.removeAttribute("data-litmus-badge");
     }
-    this.icon(row, style?.icon ?? null);
+    this.icon(row, showIcon ? (style?.icon ?? null) : null);
   }
 
   done(): void {

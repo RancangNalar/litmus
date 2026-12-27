@@ -6,7 +6,8 @@
 }
 
 .nav-file-title.litmus-bg,
-.nav-folder-title.litmus-bg {
+.nav-folder-title.litmus-bg,
+.tree-item-self.litmus-bookmark.litmus-bg {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) var(--litmus-tint, 25%), transparent),
@@ -17,7 +18,9 @@
 .nav-file-title.litmus-top,
 .nav-folder-title.litmus-top,
 .nav-file-title.litmus-bottom,
-.nav-folder-title.litmus-bottom {
+.nav-folder-title.litmus-bottom,
+.tree-item-self.litmus-bookmark.litmus-top,
+.tree-item-self.litmus-bookmark.litmus-bottom {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) 55%, transparent),
@@ -29,20 +32,24 @@
 }
 
 .nav-file-title.litmus-bottom,
-.nav-folder-title.litmus-bottom {
+.nav-folder-title.litmus-bottom,
+.tree-item-self.litmus-bookmark.litmus-bottom {
   background-position: bottom;
 }
 
 .nav-file-title.litmus-top.litmus-bold,
 .nav-folder-title.litmus-top.litmus-bold,
 .nav-file-title.litmus-bottom.litmus-bold,
-.nav-folder-title.litmus-bottom.litmus-bold {
+.nav-folder-title.litmus-bottom.litmus-bold,
+.tree-item-self.litmus-bookmark.litmus-top.litmus-bold,
+.tree-item-self.litmus-bookmark.litmus-bottom.litmus-bold {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
 }
 
 /* Bold background: the ends are solid colors computed at paint time. */
 .nav-file-title.litmus-row.litmus-bg.litmus-bold,
-.nav-folder-title.litmus-row.litmus-bg.litmus-bold {
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold,
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
   color: var(--litmus-on);
 }
@@ -54,24 +61,27 @@
 
 /* The solid gradient hides the theme's row backgrounds, so these replace them. */
 .nav-file-title.litmus-row.litmus-bg.litmus-bold:hover,
-.nav-folder-title.litmus-row.litmus-bg.litmus-bold:hover {
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:hover,
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:hover {
   box-shadow: inset 0 0 0 1px var(--litmus-on);
 }
 
 .nav-file-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected),
-.nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected) {
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected),
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:is(.is-active, .is-selected) {
   box-shadow: inset 0 0 0 2px var(--litmus-on);
   font-weight: var(--font-semibold);
 }
 
 .nav-file-title.litmus-row.litmus-bg.litmus-bold:is(.has-focus, :focus-visible),
-.nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.has-focus, :focus-visible) {
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.has-focus, :focus-visible),
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:is(.has-focus, :focus-visible) {
   outline: 2px dashed var(--litmus-on);
   outline-offset: -3px;
 }
 
 /* Text fill, except while the name is being edited. The colors are made readable at paint time. */
-.litmus-text:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content):not([contenteditable="true"]) {
+.litmus-text:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content, .tree-item-inner):not([contenteditable="true"]) {
   --litmus-start: var(--litmus-left, var(--nav-item-color));
   --litmus-end: var(--litmus-right, var(--nav-item-color));
   background-image: linear-gradient(to right, var(--litmus-start), var(--litmus-end));
@@ -95,11 +105,12 @@
 
 @media (forced-colors: active) {
   .nav-file-title.litmus-row.litmus-bg.litmus-bold,
-  .nav-folder-title.litmus-row.litmus-bg.litmus-bold {
+  .nav-folder-title.litmus-row.litmus-bg.litmus-bold,
+  .tree-item-self.litmus-bookmark.litmus-bg.litmus-bold {
     background-image: none;
   }
 
-  .litmus-text:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content):not([contenteditable="true"]) {
+  .litmus-text:not(.is-being-renamed) > :is(.nav-file-title-content, .nav-folder-title-content, .tree-item-inner):not([contenteditable="true"]) {
     background-image: none;
     -webkit-text-fill-color: currentColor;
   }

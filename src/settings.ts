@@ -139,6 +139,11 @@ export class LitmusSettingTab extends PluginSettingTab {
             desc: "Adds an icon to each row, from its value, name or file type.",
             control: { type: "toggle", key: "autoIcons" },
           },
+          {
+            name: "Color Bookmarks pane",
+            desc: "Color bookmarked files and folders to match the File Explorer.",
+            control: { type: "toggle", key: "colorBookmarks" },
+          },
         ],
       },
       {

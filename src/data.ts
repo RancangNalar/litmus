@@ -71,6 +71,7 @@ export interface Settings {
   fill: Fill;
   strength: Strength;
   autoIcons: boolean;
+  colorBookmarks: boolean;
   singleColor: SingleColor;
   /** Strength of the soft background tint, in percent. */
   tint: number;
@@ -101,6 +102,7 @@ export function defaultSettings(): Settings {
     fill: "background",
     strength: "soft",
     autoIcons: false,
+    colorBookmarks: true,
     singleColor: "fade",
     tint: 25,
   };
@@ -148,6 +150,7 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   if (isFill(data.fill)) out.fill = data.fill;
   if (isStrength(data.strength)) out.strength = data.strength;
   if (typeof data.autoIcons === "boolean") out.autoIcons = data.autoIcons;
+  if (typeof data.colorBookmarks === "boolean") out.colorBookmarks = data.colorBookmarks;
   if (isSingleColor(data.singleColor)) out.singleColor = data.singleColor;
   if ((SIGNAL_TYPES as readonly unknown[]).includes(data.signal)) out.signal = data.signal as SignalType;
   for (const key of ["freshColor", "staleColor", "overdueColor", "soonColor"] as const) {

@@ -1,5 +1,6 @@
 import { Menu, Plugin, TFile, TFolder, getIconIds } from "obsidian";
 import type { MenuItem, TAbstractFile } from "obsidian";
+import { Bookmarks } from "./bookmarks-view.ts";
 import { OFF, normalizeSettings } from "./data.ts";
 import type { BaseChoice, Settings } from "./data.ts";
 import { Explorer } from "./explorer.ts";
@@ -21,28 +22,51 @@ type WithSubmenu = MenuItem & { setSubmenu?: () => Menu };
 export default class LitmusPlugin extends Plugin {
   settings!: Settings;
   private explorer!: Explorer;
+  private bookmarks!: Bookmarks;
   private iconIds: Set<string> | null = null;
   /** The timer of a save that has not been written yet. */
   private pendingSave: number | null = null;
 
   async onload() {
     this.settings = normalizeSettings(await this.loadData());
-    this.explorer = new Explorer(this.app, (path) => {
+    const styleFor = (path: string) => {
       const file = this.app.vault.getAbstractFileByPath(path);
       // The vault root is not a row that can be colored.
       return file && file.parent
         ? rowStyle(this.row(file), this.settings, Date.now(), (id) => this.knownIcon(id))
         : null;
-    });
+    };
+    this.explorer = new Explorer(this.app, styleFor);
+    this.bookmarks = new Bookmarks(this.app, () => this.settings.colorBookmarks, styleFor);
     this.addSettingTab(new LitmusSettingTab(this.app, this));
     this.addCommands();
     this.addMenus();
 
     const { workspace, vault, metadataCache } = this.app;
-    this.registerEvent(workspace.on("layout-change", () => this.explorer.sync()));
-    this.registerEvent(workspace.on("css-change", () => this.explorer.restyle()));
-    this.registerEvent(metadataCache.on("changed", (file) => this.explorer.refreshPath([file.path])));
-    this.registerEvent(vault.on("modify", (file) => this.explorer.refreshPath([file.path])));
+    this.registerEvent(
+      workspace.on("layout-change", () => {
+        this.explorer.sync();
+        this.bookmarks.sync();
+      }),
+    );
+    this.registerEvent(
+      workspace.on("css-change", () => {
+        this.explorer.restyle();
+        this.bookmarks.restyle();
+      }),
+    );
+    this.registerEvent(
+      metadataCache.on("changed", (file) => {
+        this.explorer.refreshPath([file.path]);
+        this.bookmarks.refreshPath();
+      }),
+    );
+    this.registerEvent(
+      vault.on("modify", (file) => {
+        this.explorer.refreshPath([file.path]);
+        this.bookmarks.refreshPath();
+      }),
+    );
     this.registerEvent(
       vault.on("rename", (file, oldPath) => {
         this.followVault(file, oldPath, file.path);
@@ -51,23 +75,36 @@ export default class LitmusPlugin extends Plugin {
     this.registerEvent(
       vault.on("delete", (file) => this.followVault(file, file.path, null)),
     );
-    this.registerInterval(window.setInterval(() => this.explorer.restyle(), REFRESH_MS));
-    workspace.onLayoutReady(() => this.explorer.sync());
+    this.registerInterval(
+      window.setInterval(() => {
+        this.explorer.restyle();
+        this.bookmarks.restyle();
+      }, REFRESH_MS),
+    );
+    workspace.onLayoutReady(() => {
+      this.explorer.sync();
+      this.bookmarks.sync();
+    });
     this.registerEvent(workspace.on("quit", (tasks) => tasks.addPromise(this.flushSave())));
     this.register(() => void this.flushSave());
     // Runs on unload, and also stops a late onLayoutReady from leaving anything behind.
-    this.register(() => this.explorer.destroy());
+    this.register(() => {
+      this.explorer.destroy();
+      this.bookmarks.destroy();
+    });
   }
 
   async onExternalSettingsChange() {
     this.settings = normalizeSettings(await this.loadData());
     this.explorer.refreshAll();
+    this.bookmarks.refreshAll();
   }
 
   async saveSettings() {
     this.cancelPendingSave();
     this.iconIds = null;
     this.explorer.refreshAll();
+    this.bookmarks.refreshAll();
     await this.saveData(this.settings);
   }
 
@@ -135,6 +172,7 @@ export default class LitmusPlugin extends Plugin {
       Object.assign(this.settings, next);
     }
     this.explorer.refreshAll();
+    this.bookmarks.refreshAll();
     // The timer is not restarted, so a long run of events still saves regularly.
     if (changed) this.pendingSave ??= window.setTimeout(() => void this.flushSave(), SAVE_DELAY_MS);
   }

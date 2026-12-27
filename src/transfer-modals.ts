@@ -23,6 +23,7 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   fill: "default fill",
   strength: "default strength",
   autoIcons: "automatic icons",
+  colorBookmarks: "color Bookmarks pane",
   singleColor: "single color rows",
   tint: "tint strength",
 };
