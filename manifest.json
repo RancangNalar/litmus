@@ -1,7 +1,7 @@
 {
   "id": "litmus",
   "name": "Litmus",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.13.0",
   "description": "Color File Explorer rows, tabs, bookmarks, Search and Quick Switcher with a gradient: base color on the left, live signal on the right.",
   "author": "Rancang Nalar Digital",
