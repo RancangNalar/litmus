@@ -363,7 +363,7 @@ export class WhyModal extends Modal {
 
     if (this.actions) {
       const a = this.actions;
-      const bar = new Setting(this.contentEl).setName("Actions");
+      const bar = new Setting(this.contentEl).setName("Actions").setClass("litmus-why-actions");
       bar.addButton((b) => b.setButtonText("Base color").onClick(a.changeBase));
       bar.addButton((b) => b.setButtonText("Turn off").onClick(a.turnBaseOff));
       bar.addButton((b) => b.setButtonText("Reset").onClick(a.resetBase));

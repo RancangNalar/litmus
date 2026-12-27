@@ -5,8 +5,8 @@
   --litmus-to: var(--litmus-right, transparent);
 }
 
-.nav-file-title.litmus-bg,
-.nav-folder-title.litmus-bg,
+.nav-file-title.litmus-bg:not(.litmus-indented),
+.nav-folder-title.litmus-bg:not(.litmus-indented),
 .tree-item-self.litmus-bookmark.litmus-bg,
 .litmus-search.litmus-bg,
 .litmus-suggestion.litmus-bg {
@@ -17,10 +17,10 @@
   );
 }
 
-.nav-file-title.litmus-top,
-.nav-folder-title.litmus-top,
-.nav-file-title.litmus-bottom,
-.nav-folder-title.litmus-bottom,
+.nav-file-title.litmus-top:not(.litmus-indented),
+.nav-folder-title.litmus-top:not(.litmus-indented),
+.nav-file-title.litmus-bottom:not(.litmus-indented),
+.nav-folder-title.litmus-bottom:not(.litmus-indented),
 .tree-item-self.litmus-bookmark.litmus-top,
 .tree-item-self.litmus-bookmark.litmus-bottom,
 .litmus-search:is(.litmus-top, .litmus-bottom),
@@ -35,18 +35,18 @@
   background-position: top;
 }
 
-.nav-file-title.litmus-bottom,
-.nav-folder-title.litmus-bottom,
+.nav-file-title.litmus-bottom:not(.litmus-indented),
+.nav-folder-title.litmus-bottom:not(.litmus-indented),
 .tree-item-self.litmus-bookmark.litmus-bottom,
 .litmus-search.litmus-bottom,
 .litmus-suggestion.litmus-bottom {
   background-position: bottom;
 }
 
-.nav-file-title.litmus-top.litmus-bold,
-.nav-folder-title.litmus-top.litmus-bold,
-.nav-file-title.litmus-bottom.litmus-bold,
-.nav-folder-title.litmus-bottom.litmus-bold,
+.nav-file-title.litmus-top.litmus-bold:not(.litmus-indented),
+.nav-folder-title.litmus-top.litmus-bold:not(.litmus-indented),
+.nav-file-title.litmus-bottom.litmus-bold:not(.litmus-indented),
+.nav-folder-title.litmus-bottom.litmus-bold:not(.litmus-indented),
 .tree-item-self.litmus-bookmark.litmus-top.litmus-bold,
 .tree-item-self.litmus-bookmark.litmus-bottom.litmus-bold,
 .litmus-search:is(.litmus-top, .litmus-bottom).litmus-bold,
@@ -55,12 +55,19 @@
 }
 
 /* Bold background: the ends are solid colors computed at paint time. */
+.nav-file-title.litmus-row.litmus-bg.litmus-bold:not(.litmus-indented),
+.nav-folder-title.litmus-row.litmus-bg.litmus-bold:not(.litmus-indented),
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold,
+.litmus-search.litmus-bg.litmus-bold,
+.litmus-suggestion.litmus-bg.litmus-bold {
+  background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
+}
+
 .nav-file-title.litmus-row.litmus-bg.litmus-bold,
 .nav-folder-title.litmus-row.litmus-bg.litmus-bold,
 .tree-item-self.litmus-bookmark.litmus-bg.litmus-bold,
 .litmus-search.litmus-bg.litmus-bold,
 .litmus-suggestion.litmus-bg.litmus-bold {
-  background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
   color: var(--litmus-on);
 }
 
@@ -91,8 +98,12 @@
 }
 
 /* Indent-aware color band: draw backgrounds and stripes from the item's tree level instead of the far left edge. */
-.nav-file-title.litmus-indented,
-.nav-folder-title.litmus-indented {
+.nav-file-title.litmus-row.litmus-indented,
+.nav-folder-title.litmus-row.litmus-indented,
+.nav-file-title.litmus-row.litmus-indented:hover,
+.nav-folder-title.litmus-row.litmus-indented:hover,
+.nav-file-title.litmus-row.litmus-indented:is(.is-active, .is-selected),
+.nav-folder-title.litmus-row.litmus-indented:is(.is-active, .is-selected) {
   position: relative;
   isolation: isolate;
   background-color: transparent;
@@ -274,6 +285,12 @@
 .litmus-why-path {
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+.litmus-why-actions .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
 }
 
 .litmus-value .setting-item-info {
