@@ -162,6 +162,10 @@ function describeBase(base: BaseResult, palette: readonly PaletteColor[] = []): 
       return `${formatColorToken(base.rawColor ?? base.color, palette)}, chosen on this row.`;
     case "inherited":
       return `${formatColorToken(base.rawColor ?? base.color, palette)}, inherited from "${base.from}".`;
+    case "rule":
+      return `${formatColorToken(base.rawColor ?? base.color, palette)}, matched rule "${base.pattern}".`;
+    case "inherited-rule":
+      return `${formatColorToken(base.rawColor ?? base.color, palette)}, from "${base.from}" (rule "${base.pattern}").`;
     case "off":
       return `No color: base color is turned off on "${base.from}".`;
     case "none":

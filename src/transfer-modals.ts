@@ -15,6 +15,7 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   folderSignals: "folder signal overrides",
   folderRollup: "folder signal roll-up",
   palette: "named palette",
+  baseRules: "auto-base rules",
   freshColor: "fresh color",
   staleColor: "stale color",
   overdueColor: "overdue color",

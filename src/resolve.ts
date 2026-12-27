@@ -1,7 +1,8 @@
 // The one resolver behind both row drawing and "Why this color?". Pure: no `obsidian` import.
 import { OFF, SIGNAL_TYPES, TINT_MIN, isFill, isStoredColor, isStrength, resolveColorToken, trimBadge } from "./data.ts";
-import type { BaseChoices, Color, Fill, PaletteColor, Settings, SignalType, Strength } from "./data.ts";
+import type { BaseChoices, BaseRule, Color, Fill, PaletteColor, Settings, SignalType, Strength } from "./data.ts";
 import { pickIcon } from "./icons.ts";
+import { matchBaseRule } from "./rules.ts";
 
 export interface TaskCounts {
   open: number;
@@ -40,6 +41,8 @@ export interface Row {
 export type BaseResult =
   | { color: Color; rawColor?: Color; source: "own" }
   | { color: Color; rawColor?: Color; source: "inherited"; from: string }
+  | { color: Color; rawColor?: Color; source: "rule"; from: string; pattern: string }
+  | { color: Color; rawColor?: Color; source: "inherited-rule"; from: string; pattern: string }
   | { color: null; source: "off"; from: string }
   | { color: null; source: "none" };
 
@@ -79,8 +82,14 @@ function own<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
 }
 
-/** Own choice beats the nearest ancestor with a choice. An ancestor set to Off ends the search. */
-export function resolveBase(path: string, choices: BaseChoices, palette: readonly PaletteColor[] = []): BaseResult {
+/** Own choice beats auto-base rule beats ancestor choice/rule. An ancestor set to Off ends the search. */
+export function resolveBase(
+  path: string,
+  choices: BaseChoices,
+  palette: readonly PaletteColor[] = [],
+  rules: readonly BaseRule[] = [],
+  isFolder = false,
+): BaseResult {
   let at = path;
   for (;;) {
     const choice = own(choices, at);
@@ -94,6 +103,15 @@ export function resolveBase(path: string, choices: BaseChoices, palette: readonl
           : { color, ...extra, source: "inherited", from: at };
       }
       return { color: null, source: "none" };
+    }
+    if (rules.length > 0) {
+      const hit = matchBaseRule(at, at === path ? isFolder : true, rules, palette);
+      if (hit) {
+        const extra = hit.rawColor !== hit.color ? { rawColor: hit.rawColor } : {};
+        return at === path
+          ? { color: hit.color, ...extra, source: "rule", from: at, pattern: hit.pattern }
+          : { color: hit.color, ...extra, source: "inherited-rule", from: at, pattern: hit.pattern };
+      }
     }
     const slash = at.lastIndexOf("/");
     if (slash <= 0) return { color: null, source: "none" };
@@ -351,7 +369,7 @@ export function resolveRow(row: Row, settings: Settings, now: number, rollup?: R
         }
       : resolveSignal(row, settings, now);
   return {
-    base: resolveBase(row.path, settings.base, settings.palette),
+    base: resolveBase(row.path, settings.base, settings.palette, settings.baseRules, !row.file),
     signal,
     appearance: resolveAppearance(row.path, settings, !row.file),
   };

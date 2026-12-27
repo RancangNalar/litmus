@@ -92,9 +92,18 @@ export function formatColorToken(token: Color, palette: readonly PaletteColor[] 
   return token;
 }
 
+export type RuleTarget = "both" | "folder" | "file";
+
+export interface BaseRule {
+  pattern: string;
+  color: Color;
+  target: RuleTarget;
+}
+
 export interface Settings {
   base: BaseChoices;
   palette: PaletteColor[];
+  baseRules: BaseRule[];
   signal: SignalType;
   fallbackSignal: SignalType;
   folderSignals: Record<string, SignalType>;
@@ -140,6 +149,7 @@ export function defaultSettings(): Settings {
   return {
     base: {},
     palette: [],
+    baseRules: [],
     signal: "modified",
     fallbackSignal: "none",
     folderSignals: {},
@@ -237,6 +247,16 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
       });
     }
     out.palette = list;
+  }
+  if (Array.isArray(data.baseRules)) {
+    out.baseRules = data.baseRules
+      .filter(isObject)
+      .filter((r) => typeof r.pattern === "string" && isStoredColor(r.color))
+      .map((r) => ({
+        pattern: (r.pattern as string).trim(),
+        color: r.color as Color,
+        target: r.target === "folder" || r.target === "file" ? r.target : "both",
+      }));
   }
   if (isObject(data.appearance)) out.appearance = normalizeAppearance(data.appearance);
   if (isFill(data.fill)) out.fill = data.fill;

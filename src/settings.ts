@@ -6,9 +6,11 @@ import {
   STRENGTH_NAMES,
   TINT_MAX,
   TINT_MIN,
+  formatColorToken,
+  resolveColorToken,
   trimBadge,
 } from "./data.ts";
-import type { Color, PaletteColor, Settings, SignalType, ValueEntry } from "./data.ts";
+import type { BaseRule, Color, PaletteColor, RuleTarget, Settings, SignalType, ValueEntry } from "./data.ts";
 import { Painter } from "./explorer.ts";
 import type LitmusPlugin from "./main.ts";
 import { ColorModal, SIGNAL_LABELS, swatch } from "./modals.ts";
@@ -245,6 +247,7 @@ export class LitmusSettingTab extends PluginSettingTab {
         ],
       },
       this.paletteList(),
+      this.baseRulesList(),
       {
         type: "group",
         heading: "Sample",
@@ -380,21 +383,31 @@ export class LitmusSettingTab extends PluginSettingTab {
     current: () => Color,
     apply: (color: Color) => void,
     persist = true,
+    palette: readonly PaletteColor[] = [],
   ) {
     setting.addButton((b) => {
       const draw = () => {
         b.buttonEl.empty();
-        swatch(b.buttonEl, { color: current() });
-        b.buttonEl.createSpan({ text: current() });
-        b.buttonEl.setAttribute("aria-label", `${label}: ${current()}`);
+        const raw = current();
+        const resolved = resolveColorToken(raw, palette);
+        const labelText = formatColorToken(raw, palette);
+        swatch(b.buttonEl, resolved ? { color: resolved } : null);
+        b.buttonEl.createSpan({ text: labelText });
+        b.buttonEl.setAttribute("aria-label", `${label}: ${labelText}`);
       };
       draw();
       b.onClick(() =>
-        new ColorModal(this.app, label, current(), (c) => {
-          apply(c);
-          draw();
-          if (persist) void this.save();
-        }).open(),
+        new ColorModal(
+          this.app,
+          label,
+          current(),
+          (c) => {
+            apply(c);
+            draw();
+            if (persist) void this.save();
+          },
+          palette,
+        ).open(),
       );
     });
   }
@@ -479,6 +492,72 @@ export class LitmusSettingTab extends PluginSettingTab {
         this.colorButton(row, `${entry.name || entry.id}: color`, () => entry.color, (c) => {
           entry.color = c;
         });
+      },
+    };
+  }
+
+  private baseRulesList(): SettingDefinitionItem<Key> {
+    const rules = this.plugin.settings.baseRules;
+    return {
+      type: "list",
+      heading: "Auto-base rules",
+      emptyState: "No auto-base rules yet.",
+      addItem: {
+        name: "Add rule",
+        action: () => {
+          rules.push({ pattern: "", color: "blue", target: "both" });
+          void this.save();
+          this.update();
+        },
+      },
+      onReorder: (from, to) => {
+        rules.splice(to, 0, ...rules.splice(from, 1));
+        void this.save();
+      },
+      onDelete: (index) => {
+        rules.splice(index, 1);
+        void this.save();
+        this.update();
+      },
+      items: rules.map((rule, idx) => this.baseRuleRow(rule, idx)),
+    };
+  }
+
+  private baseRuleRow(rule: BaseRule, index: number): SettingDefinition<Key> {
+    return {
+      id: `rule-${index}-${rule.pattern}`,
+      name: rule.pattern || "New rule",
+      searchable: false,
+      render: (row) => {
+        row.setClass("litmus-value");
+        row.addText((t) => {
+          t.inputEl.addClass("litmus-value-input");
+          t.setPlaceholder("Pattern (e.g. Clients/*)").setValue(rule.pattern);
+          t.onChange((v) => {
+            rule.pattern = v.trim();
+            void this.save();
+          });
+        });
+        row.addDropdown((d) => {
+          d.addOption("both", "Files & folders");
+          d.addOption("folder", "Folders only");
+          d.addOption("file", "Files only");
+          d.setValue(rule.target);
+          d.onChange((v) => {
+            rule.target = v as RuleTarget;
+            void this.save();
+          });
+        });
+        this.colorButton(
+          row,
+          `${rule.pattern || "Rule"}: color`,
+          () => rule.color,
+          (c) => {
+            rule.color = c;
+          },
+          true,
+          this.plugin.settings.palette,
+        );
       },
     };
   }
