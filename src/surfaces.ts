@@ -1,0 +1,206 @@
+// Colors Search results and Quick Switcher suggestions to match File Explorer rows.
+import type { App } from "obsidian";
+import { ColorReader, Painter } from "./explorer.ts";
+import type { RowStyle } from "./resolve.ts";
+import { resolveSearchPath, resolveSuggestionPath } from "./surfaces-logic.ts";
+
+interface Watch {
+  observer: MutationObserver;
+  colors: ColorReader;
+  frame: { win: Window; id: number } | null;
+}
+
+export class Surfaces {
+  private app: App;
+  private searchEnabled: () => boolean;
+  private switcherEnabled: () => boolean;
+  private styleFor: (path: string) => RowStyle | null;
+  private exists: (path: string) => boolean;
+  private searchWatches = new Map<HTMLElement, Watch>();
+  private bodyObserver: MutationObserver | null = null;
+  private modalWatches = new Map<HTMLElement, Watch>();
+  private painted = new Set<HTMLElement>();
+
+  constructor(
+    app: App,
+    searchEnabled: () => boolean,
+    switcherEnabled: () => boolean,
+    styleFor: (path: string) => RowStyle | null,
+    exists: (path: string) => boolean,
+  ) {
+    this.app = app;
+    this.searchEnabled = searchEnabled;
+    this.switcherEnabled = switcherEnabled;
+    this.styleFor = styleFor;
+    this.exists = exists;
+  }
+
+  sync(): void {
+    this.ensureBodyObserver();
+    const roots = new Set(
+      this.app.workspace.getLeavesOfType("search").map((leaf) => {
+        return leaf.view.containerEl.parentElement ?? leaf.view.containerEl;
+      }),
+    );
+    for (const [root, watch] of this.searchWatches) {
+      this.cancel(watch);
+      if (!roots.has(root)) {
+        watch.observer.disconnect();
+        this.searchWatches.delete(root);
+      }
+    }
+    for (const root of roots) {
+      if (!this.searchWatches.has(root)) this.watchSearch(root);
+    }
+    this.restyle();
+  }
+
+  restyle(): void {
+    for (const watch of this.searchWatches.values()) watch.colors.reset();
+    for (const watch of this.modalWatches.values()) watch.colors.reset();
+    this.refreshAll();
+  }
+
+  refreshAll(): void {
+    for (const [root, watch] of this.searchWatches) this.schedule(root, watch, () => this.paintSearch(root, watch));
+    for (const [modal, watch] of this.modalWatches) this.schedule(modal, watch, () => this.paintModal(modal, watch));
+  }
+
+  refreshPath(): void {
+    this.refreshAll();
+  }
+
+  destroy(): void {
+    this.bodyObserver?.disconnect();
+    this.bodyObserver = null;
+    for (const watch of this.searchWatches.values()) {
+      watch.observer.disconnect();
+      this.cancel(watch);
+    }
+    this.searchWatches.clear();
+    for (const watch of this.modalWatches.values()) {
+      watch.observer.disconnect();
+      this.cancel(watch);
+    }
+    this.modalWatches.clear();
+    for (const el of this.painted) {
+      el.classList.remove("litmus-search", "litmus-suggestion");
+      new Painter(el).paint(el, null, { icon: false });
+    }
+    this.painted.clear();
+  }
+
+  private ensureBodyObserver(): void {
+    if (this.bodyObserver || typeof document === "undefined" || !document.body) return;
+    // Observes direct children of body only: zero subtree overhead while idle.
+    this.bodyObserver = new MutationObserver(() => this.syncModals());
+    this.bodyObserver.observe(document.body, { childList: true });
+    this.syncModals();
+  }
+
+  private syncModals(): void {
+    const active = new Set<HTMLElement>();
+    if (this.switcherEnabled()) {
+      document.querySelectorAll<HTMLElement>("body > .modal-container .prompt").forEach((prompt) => {
+        active.add(prompt);
+        if (!this.modalWatches.has(prompt)) this.watchModal(prompt);
+      });
+    }
+    for (const [prompt, watch] of this.modalWatches) {
+      if (!active.has(prompt)) {
+        watch.observer.disconnect();
+        this.cancel(watch);
+        this.modalWatches.delete(prompt);
+      }
+    }
+  }
+
+  private watchSearch(root: HTMLElement): void {
+    const watch: Watch = {
+      observer: new MutationObserver(() => this.schedule(root, watch, () => this.paintSearch(root, watch))),
+      colors: new ColorReader(root),
+      frame: null,
+    };
+    watch.observer.observe(root, { childList: true, subtree: true });
+    this.searchWatches.set(root, watch);
+  }
+
+  private watchModal(prompt: HTMLElement): void {
+    const watch: Watch = {
+      observer: new MutationObserver(() => this.schedule(prompt, watch, () => this.paintModal(prompt, watch))),
+      colors: new ColorReader(prompt),
+      frame: null,
+    };
+    const results = prompt.querySelector(".prompt-results") ?? prompt;
+    watch.observer.observe(results, { childList: true, subtree: true });
+    this.modalWatches.set(prompt, watch);
+    this.schedule(prompt, watch, () => this.paintModal(prompt, watch));
+  }
+
+  private schedule(root: HTMLElement, watch: Watch, run: () => void): void {
+    if (watch.frame) return;
+    const win = root.ownerDocument.defaultView ?? window;
+    const id = win.requestAnimationFrame(() => {
+      watch.frame = null;
+      run();
+    });
+    watch.frame = { win, id };
+  }
+
+  private cancel(watch: Watch): void {
+    watch.frame?.win.cancelAnimationFrame(watch.frame.id);
+    watch.frame = null;
+  }
+
+  private paintSearch(root: HTMLElement, watch: Watch): void {
+    const painter = new Painter(root, watch.colors);
+    const seen = new Set<HTMLElement>();
+    if (this.searchEnabled()) {
+      root.querySelectorAll<HTMLElement>(".search-result-file-title").forEach((el) => {
+        const raw = el.getAttribute("data-path") ?? el.querySelector(".tree-item-inner")?.textContent ?? "";
+        const path = resolveSearchPath(raw, this.exists);
+        if (!path) return;
+        const style = this.styleFor(path);
+        if (!style) return;
+        seen.add(el);
+        el.classList.add("litmus-search");
+        painter.paint(el, style, { icon: false });
+        this.painted.add(el);
+      });
+    }
+    this.unpaintStale(root, "litmus-search", seen, painter);
+    painter.done();
+  }
+
+  private paintModal(prompt: HTMLElement, watch: Watch): void {
+    const painter = new Painter(prompt, watch.colors);
+    const seen = new Set<HTMLElement>();
+    if (this.switcherEnabled()) {
+      prompt.querySelectorAll<HTMLElement>(".suggestion-item").forEach((el) => {
+        const titleEl = el.querySelector(".suggestion-title");
+        const title = (titleEl?.textContent ?? el.textContent ?? "").trim();
+        const note = el.querySelector(".suggestion-note")?.textContent ?? "";
+        const path = resolveSuggestionPath(title, note, this.exists);
+        if (!path) return;
+        const style = this.styleFor(path);
+        if (!style) return;
+        seen.add(el);
+        el.classList.add("litmus-suggestion");
+        painter.paint(el, style, { icon: false });
+        this.painted.add(el);
+      });
+    }
+    this.unpaintStale(prompt, "litmus-suggestion", seen, painter);
+    painter.done();
+  }
+
+  private unpaintStale(root: HTMLElement, cls: string, seen: Set<HTMLElement>, painter: Painter): void {
+    for (const el of [...this.painted]) {
+      if (seen.has(el) || !el.classList.contains(cls)) continue;
+      if (!root.contains(el) && el.isConnected) continue;
+      el.classList.remove(cls);
+      painter.paint(el, null, { icon: false });
+      this.painted.delete(el);
+    }
+  }
+}

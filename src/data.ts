@@ -81,6 +81,8 @@ export interface Settings {
   depthFade: boolean;
   depthFadeStep: number;
   colorTabs: boolean;
+  colorQuickSwitcher: boolean;
+  colorSearch: boolean;
   singleColor: SingleColor;
   /** Strength of the soft background tint, in percent. */
   tint: number;
@@ -125,6 +127,8 @@ export function defaultSettings(): Settings {
     depthFade: false,
     depthFadeStep: 12,
     colorTabs: true,
+    colorQuickSwitcher: true,
+    colorSearch: true,
     singleColor: "fade",
     tint: 25,
   };
@@ -179,6 +183,8 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   if (typeof data.indentRails === "boolean") out.indentRails = data.indentRails;
   if (typeof data.depthFade === "boolean") out.depthFade = data.depthFade;
   if (typeof data.colorTabs === "boolean") out.colorTabs = data.colorTabs;
+  if (typeof data.colorQuickSwitcher === "boolean") out.colorQuickSwitcher = data.colorQuickSwitcher;
+  if (typeof data.colorSearch === "boolean") out.colorSearch = data.colorSearch;
   if (isSingleColor(data.singleColor)) out.singleColor = data.singleColor;
   if ((SIGNAL_TYPES as readonly unknown[]).includes(data.signal)) out.signal = data.signal as SignalType;
   for (const key of ["freshColor", "staleColor", "overdueColor", "soonColor"] as const) {

@@ -7,7 +7,9 @@
 
 .nav-file-title.litmus-bg,
 .nav-folder-title.litmus-bg,
-.tree-item-self.litmus-bookmark.litmus-bg {
+.tree-item-self.litmus-bookmark.litmus-bg,
+.litmus-search.litmus-bg,
+.litmus-suggestion.litmus-bg {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) var(--litmus-tint, 25%), transparent),
@@ -20,7 +22,9 @@
 .nav-file-title.litmus-bottom,
 .nav-folder-title.litmus-bottom,
 .tree-item-self.litmus-bookmark.litmus-top,
-.tree-item-self.litmus-bookmark.litmus-bottom {
+.tree-item-self.litmus-bookmark.litmus-bottom,
+.litmus-search:is(.litmus-top, .litmus-bottom),
+.litmus-suggestion:is(.litmus-top, .litmus-bottom) {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) 55%, transparent),
@@ -33,7 +37,9 @@
 
 .nav-file-title.litmus-bottom,
 .nav-folder-title.litmus-bottom,
-.tree-item-self.litmus-bookmark.litmus-bottom {
+.tree-item-self.litmus-bookmark.litmus-bottom,
+.litmus-search.litmus-bottom,
+.litmus-suggestion.litmus-bottom {
   background-position: bottom;
 }
 
@@ -42,14 +48,18 @@
 .nav-file-title.litmus-bottom.litmus-bold,
 .nav-folder-title.litmus-bottom.litmus-bold,
 .tree-item-self.litmus-bookmark.litmus-top.litmus-bold,
-.tree-item-self.litmus-bookmark.litmus-bottom.litmus-bold {
+.tree-item-self.litmus-bookmark.litmus-bottom.litmus-bold,
+.litmus-search:is(.litmus-top, .litmus-bottom).litmus-bold,
+.litmus-suggestion:is(.litmus-top, .litmus-bottom).litmus-bold {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
 }
 
 /* Bold background: the ends are solid colors computed at paint time. */
 .nav-file-title.litmus-row.litmus-bg.litmus-bold,
 .nav-folder-title.litmus-row.litmus-bg.litmus-bold,
-.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold {
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold,
+.litmus-search.litmus-bg.litmus-bold,
+.litmus-suggestion.litmus-bg.litmus-bold {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
   color: var(--litmus-on);
 }

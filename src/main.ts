@@ -9,6 +9,7 @@ import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "
 import { rowStyle } from "./resolve.ts";
 import type { Row } from "./resolve.ts";
 import { LitmusSettingTab } from "./settings.ts";
+import { Surfaces } from "./surfaces.ts";
 import { Tabs } from "./tabs.ts";
 import { ExportModal, FileColorImportModal, ImportModal } from "./transfer-modals.ts";
 
@@ -25,6 +26,7 @@ export default class LitmusPlugin extends Plugin {
   private explorer!: Explorer;
   private bookmarks!: Bookmarks;
   private tabs!: Tabs;
+  private surfaces!: Surfaces;
   private iconIds: Set<string> | null = null;
   /** The timer of a save that has not been written yet. */
   private pendingSave: number | null = null;
@@ -46,6 +48,13 @@ export default class LitmusPlugin extends Plugin {
     );
     this.bookmarks = new Bookmarks(this.app, () => this.settings.colorBookmarks, styleFor);
     this.tabs = new Tabs(this.app, () => this.settings.colorTabs, styleFor);
+    this.surfaces = new Surfaces(
+      this.app,
+      () => this.settings.colorSearch,
+      () => this.settings.colorQuickSwitcher,
+      styleFor,
+      (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+    );
     this.addSettingTab(new LitmusSettingTab(this.app, this));
     this.addCommands();
     this.addMenus();
@@ -56,6 +65,7 @@ export default class LitmusPlugin extends Plugin {
         this.explorer.sync();
         this.bookmarks.sync();
         this.tabs.refreshAll();
+        this.surfaces.sync();
       }),
     );
     this.registerEvent(workspace.on("active-leaf-change", () => this.tabs.refreshAll()));
@@ -65,6 +75,7 @@ export default class LitmusPlugin extends Plugin {
         this.explorer.restyle();
         this.bookmarks.restyle();
         this.tabs.restyle();
+        this.surfaces.restyle();
       }),
     );
     this.registerEvent(
@@ -72,6 +83,7 @@ export default class LitmusPlugin extends Plugin {
         this.explorer.refreshPath([file.path]);
         this.bookmarks.refreshPath();
         this.tabs.refreshPath();
+        this.surfaces.refreshPath();
       }),
     );
     this.registerEvent(
@@ -79,6 +91,7 @@ export default class LitmusPlugin extends Plugin {
         this.explorer.refreshPath([file.path]);
         this.bookmarks.refreshPath();
         this.tabs.refreshPath();
+        this.surfaces.refreshPath();
       }),
     );
     this.registerEvent(
@@ -94,12 +107,14 @@ export default class LitmusPlugin extends Plugin {
         this.explorer.restyle();
         this.bookmarks.restyle();
         this.tabs.restyle();
+        this.surfaces.restyle();
       }, REFRESH_MS),
     );
     workspace.onLayoutReady(() => {
       this.explorer.sync();
       this.bookmarks.sync();
       this.tabs.refreshAll();
+      this.surfaces.sync();
     });
     this.registerEvent(workspace.on("quit", (tasks) => tasks.addPromise(this.flushSave())));
     this.register(() => void this.flushSave());
@@ -108,6 +123,7 @@ export default class LitmusPlugin extends Plugin {
       this.explorer.destroy();
       this.bookmarks.destroy();
       this.tabs.destroy();
+      this.surfaces.destroy();
     });
   }
 
@@ -116,6 +132,7 @@ export default class LitmusPlugin extends Plugin {
     this.explorer.refreshAll();
     this.bookmarks.refreshAll();
     this.tabs.refreshAll();
+    this.surfaces.sync();
   }
 
   async saveSettings() {
@@ -124,6 +141,7 @@ export default class LitmusPlugin extends Plugin {
     this.explorer.refreshAll();
     this.bookmarks.refreshAll();
     this.tabs.refreshAll();
+    this.surfaces.sync();
     await this.saveData(this.settings);
   }
 
@@ -195,6 +213,7 @@ export default class LitmusPlugin extends Plugin {
     this.explorer.refreshAll();
     this.bookmarks.refreshAll();
     this.tabs.refreshAll();
+    this.surfaces.refreshAll();
     // The timer is not restarted, so a long run of events still saves regularly.
     if (changed) this.pendingSave ??= window.setTimeout(() => void this.flushSave(), SAVE_DELAY_MS);
   }

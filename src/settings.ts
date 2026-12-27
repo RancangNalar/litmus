@@ -203,6 +203,16 @@ export class LitmusSettingTab extends PluginSettingTab {
             desc: "Color open file tab headers to match the File Explorer.",
             control: { type: "toggle", key: "colorTabs" },
           },
+          {
+            name: "Color Quick Switcher",
+            desc: "Color file suggestions in the Quick Switcher to match the File Explorer.",
+            control: { type: "toggle", key: "colorQuickSwitcher" },
+          },
+          {
+            name: "Color Search results",
+            desc: "Color file headings in Search results to match the File Explorer.",
+            control: { type: "toggle", key: "colorSearch" },
+          },
         ],
       },
       {

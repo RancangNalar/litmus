@@ -33,6 +33,8 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   depthFade: "depth fade",
   depthFadeStep: "depth fade step",
   colorTabs: "color open tabs",
+  colorQuickSwitcher: "color Quick Switcher",
+  colorSearch: "color Search results",
   singleColor: "single color rows",
   tint: "tint strength",
 };
