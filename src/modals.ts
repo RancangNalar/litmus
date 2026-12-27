@@ -292,35 +292,75 @@ function describeSetting<T>(setting: Sourced<T>, name: string): string {
   }
 }
 
-export class WhyModal extends Modal {
-  private row: Row;
-  private settings: Settings;
+export interface WhyActions {
+  changeBase: () => void;
+  turnBaseOff: () => void;
+  resetBase: () => void;
+  changeAppearance: () => void;
+  changeFolderSignal?: () => void;
+  openSettings: () => void;
+}
 
-  constructor(app: App, row: Row, settings: Settings) {
+export class WhyModal extends Modal {
+  private getRow: () => Row;
+  private getSettings: () => Settings;
+  private actions?: WhyActions;
+
+  constructor(
+    app: App,
+    row: Row | (() => Row),
+    settings: Settings | (() => Settings),
+    actions?: WhyActions,
+  ) {
     super(app);
-    this.row = row;
-    this.settings = settings;
+    this.getRow = typeof row === "function" ? row : () => row;
+    this.getSettings = typeof settings === "function" ? settings : () => settings;
+    this.actions = actions;
   }
 
   onOpen() {
     this.setTitle("Why this color?");
-    this.contentEl.createEl("p", { text: this.row.path, cls: "litmus-why-path" });
-    const { base, signal, appearance } = resolveRow(this.row, this.settings, Date.now());
-    this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base, this.settings.palette));
+    this.render();
+  }
+
+  refresh() {
+    if (this.contentEl.isConnected) this.render();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  private render() {
+    this.contentEl.empty();
+    const row = this.getRow();
+    const settings = this.getSettings();
+    this.contentEl.createEl("p", { text: row.path, cls: "litmus-why-path" });
+    const { base, signal, appearance } = resolveRow(row, settings, Date.now());
+    this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base, settings.palette));
     let signalText = describeSignal(signal.reason);
     if (signal.signalSource?.source === "own") signalText += ` (folder override on this row).`;
     else if (signal.signalSource?.source === "inherited") signalText += ` (from "${signal.signalSource.from}").`;
     if (signal.usedFallback) signalText += " [fallback signal]";
     this.line("Right (signal)", signal.paint, signalText);
     const { fill, strength } = appearance;
-    const single = describeSingle(base, signal, fill.value, this.settings);
+    const single = describeSingle(base, signal, fill.value, settings);
     if (single) this.line("Single color", null, single);
     this.line("Fill", null, describeSetting(fill, FILL_NAMES[fill.value]));
     this.line("Strength", null, describeSetting(strength, STRENGTH_NAMES[strength.value]));
-  }
 
-  onClose() {
-    this.contentEl.empty();
+    if (this.actions) {
+      const a = this.actions;
+      const bar = new Setting(this.contentEl).setName("Actions");
+      bar.addButton((b) => b.setButtonText("Base color").onClick(a.changeBase));
+      bar.addButton((b) => b.setButtonText("Turn off").onClick(a.turnBaseOff));
+      bar.addButton((b) => b.setButtonText("Reset").onClick(a.resetBase));
+      bar.addButton((b) => b.setButtonText("Appearance").onClick(a.changeAppearance));
+      if (a.changeFolderSignal) {
+        bar.addButton((b) => b.setButtonText("Folder signal").onClick(a.changeFolderSignal!));
+      }
+      bar.addButton((b) => b.setButtonText("Settings").onClick(a.openSettings));
+    }
   }
 
   private line(label: string, paint: Paint | null, text: string) {

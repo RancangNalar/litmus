@@ -256,28 +256,31 @@ export default class LitmusPlugin extends Plugin {
     void this.setRows(base, this.settings.appearance);
   }
 
-  private pickColor(files: TAbstractFile[]) {
+  private pickColor(files: TAbstractFile[], done?: () => void) {
     const current = files.length === 1 ? this.settings.base[files[0].path] : undefined;
     new ColorModal(
       this.app,
       `Base color for ${nameOf(files)}`,
       current,
-      (c) => this.applyChoice(files, c),
+      (c) => {
+        this.applyChoice(files, c);
+        done?.();
+      },
       this.settings.palette,
     ).open();
   }
 
-  private pickAppearance(files: TAbstractFile[]) {
+  private pickAppearance(files: TAbstractFile[], done?: () => void) {
     const paths = files.map((f) => f.path);
     const own = paths.map((path) =>
       Object.prototype.hasOwnProperty.call(this.settings.appearance, path) ? this.settings.appearance[path] : {},
     );
     new AppearanceModal(this.app, `Appearance for ${nameOf(files)}`, own, (patch) => {
-      void this.setRows(this.settings.base, setAppearance(this.settings.appearance, paths, patch));
+      void this.setRows(this.settings.base, setAppearance(this.settings.appearance, paths, patch)).then(() => done?.());
     }).open();
   }
 
-  private pickFolderSignal(folder: TFolder) {
+  private pickFolderSignal(folder: TFolder, done?: () => void) {
     const current = Object.prototype.hasOwnProperty.call(this.settings.folderSignals, folder.path)
       ? this.settings.folderSignals[folder.path]
       : undefined;
@@ -286,12 +289,43 @@ export default class LitmusPlugin extends Plugin {
       if (sig === null) next.delete(folder.path);
       else next.set(folder.path, sig);
       this.settings.folderSignals = Object.fromEntries(next);
-      void this.saveSettings();
+      void this.saveSettings().then(() => done?.());
     }).open();
   }
 
+  private openPluginSettings() {
+    const settingApi = (
+      this.app as unknown as { setting?: { open: () => void; openTabById: (id: string) => void } }
+    ).setting;
+    settingApi?.open();
+    settingApi?.openTabById(this.manifest.id);
+  }
+
   private why(file: TAbstractFile) {
-    new WhyModal(this.app, this.row(file), this.settings).open();
+    const modal = new WhyModal(
+      this.app,
+      () => this.row(file),
+      () => this.settings,
+      {
+        changeBase: () => this.pickColor([file], () => modal.refresh()),
+        turnBaseOff: () => {
+          this.applyChoice([file], OFF);
+          modal.refresh();
+        },
+        resetBase: () => {
+          this.applyChoice([file], null);
+          modal.refresh();
+        },
+        changeAppearance: () => this.pickAppearance([file], () => modal.refresh()),
+        changeFolderSignal:
+          file instanceof TFolder ? () => this.pickFolderSignal(file, () => modal.refresh()) : undefined,
+        openSettings: () => {
+          modal.close();
+          this.openPluginSettings();
+        },
+      },
+    );
+    modal.open();
   }
 
   private addCommands() {
