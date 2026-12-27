@@ -6,7 +6,7 @@ import type { BaseChoice, Settings } from "./data.ts";
 import { Explorer } from "./explorer.ts";
 import { AppearanceModal, ColorModal, FolderSignalModal, WhyModal } from "./modals.ts";
 import { OrphansModal } from "./orphans-modal.ts";
-import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "./paths.ts";
+import { deleteChoices, moveFile, pathWithAncestors, renameChoices, setAppearance, setBase } from "./paths.ts";
 import { countTasks, rowStyle } from "./resolve.ts";
 import type { Row } from "./resolve.ts";
 import { computeFolderRollups } from "./rollup.ts";
@@ -86,7 +86,7 @@ export default class LitmusPlugin extends Plugin {
     this.registerEvent(
       metadataCache.on("changed", (file) => {
         this.rollupCache = null;
-        this.explorer.refreshPath([file.path]);
+        this.refreshFileAndAncestors(file.path);
         this.bookmarks.refreshPath();
         this.tabs.refreshPath();
         this.surfaces.refreshPath();
@@ -95,13 +95,24 @@ export default class LitmusPlugin extends Plugin {
     this.registerEvent(
       vault.on("modify", (file) => {
         this.rollupCache = null;
-        this.explorer.refreshPath([file.path]);
+        this.refreshFileAndAncestors(file.path);
         this.bookmarks.refreshPath();
         this.tabs.refreshPath();
         this.surfaces.refreshPath();
       }),
     );
-    this.registerEvent(vault.on("create", () => { this.rollupCache = null; }));
+    this.registerEvent(
+      vault.on("create", (file) => {
+        this.rollupCache = null;
+        this.refreshFileAndAncestors(file.path);
+      }),
+    );
+    this.registerEvent(
+      workspace.on("window-open", (_wsWin, win) => this.surfaces.observeDocument(win.document)),
+    );
+    this.registerEvent(
+      workspace.on("window-close", (_wsWin, win) => this.surfaces.unobserveDocument(win.document)),
+    );
     this.registerEvent(
       vault.on("rename", (file, oldPath) => {
         this.followVault(file, oldPath, file.path);
@@ -154,6 +165,10 @@ export default class LitmusPlugin extends Plugin {
     this.tabs.refreshAll();
     this.surfaces.sync();
     await this.saveData(this.settings);
+  }
+
+  private refreshFileAndAncestors(path: string): void {
+    this.explorer.refreshPath(this.settings.folderRollup ? pathWithAncestors(path) : [path]);
   }
 
   private getRollup(folderPath: string, now: number): RollupSummary | null {
@@ -325,6 +340,7 @@ export default class LitmusPlugin extends Plugin {
           this.openPluginSettings();
         },
       },
+      file instanceof TFolder ? () => this.getRollup(file.path, Date.now()) : undefined,
     );
     modal.open();
   }

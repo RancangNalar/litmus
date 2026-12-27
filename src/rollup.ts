@@ -35,7 +35,7 @@ export function computeFolderRollups(
   settings: Settings,
   now: number,
 ): Map<string, RollupSummary> {
-  const result = new Map<string, { priority: number; summary: RollupSummary }>();
+  const result = new Map<string, { priority: number; taskTotal: number; summary: RollupSummary }>();
   if (!settings.folderRollup) return new Map();
 
   for (const row of files) {
@@ -43,6 +43,7 @@ export function computeFolderRollups(
     const signal = resolveSignal(row, settings, now);
     const priority = signalPriority(signal, settings);
     if (priority <= 0 || !signal.paint) continue;
+    const openTasks = signal.reason.type === "tasks" ? signal.reason.open : 0;
 
     let at = row.path;
     for (;;) {
@@ -53,6 +54,7 @@ export function computeFolderRollups(
       if (!current || priority > current.priority) {
         result.set(at, {
           priority,
+          taskTotal: openTasks,
           summary: {
             paint: signal.paint,
             badge: signal.badge,
@@ -63,6 +65,9 @@ export function computeFolderRollups(
         });
       } else if (priority === current.priority) {
         current.summary.count++;
+        if (current.summary.reason.type === "tasks" && signal.reason.type === "tasks") {
+          current.taskTotal += openTasks;
+        }
       }
     }
   }
@@ -70,10 +75,15 @@ export function computeFolderRollups(
   const out = new Map<string, RollupSummary>();
   for (const [folder, entry] of result) {
     const s = entry.summary;
-    out.set(folder, {
-      ...s,
-      badge: trimBadge(s.badge || (s.count > 1 ? String(s.count) : "")),
-    });
+    const badge =
+      s.reason.type === "tasks"
+        ? settings.taskCountBadge
+          ? entry.taskTotal > 99
+            ? "99+"
+            : String(entry.taskTotal)
+          : ""
+        : trimBadge(s.badge || (s.count > 1 ? String(s.count) : ""));
+    out.set(folder, { ...s, badge });
   }
   return out;
 }

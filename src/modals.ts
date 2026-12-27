@@ -16,7 +16,7 @@ import {
 import type { Appearance, Color, PaletteColor, Settings, SignalType } from "./data.ts";
 import type { AppearancePatch } from "./paths.ts";
 import { cssColor, describeSingle, resolveRow } from "./resolve.ts";
-import type { BaseResult, Paint, Row, SignalReason, Sourced } from "./resolve.ts";
+import type { BaseResult, Paint, RollupLike, Row, SignalReason, Sourced } from "./resolve.ts";
 
 /** A small round sample. An empty swatch stands for "transparent". */
 export function swatch(parent: HTMLElement, paint: Paint | null): HTMLElement {
@@ -317,17 +317,20 @@ export class WhyModal extends Modal {
   private getRow: () => Row;
   private getSettings: () => Settings;
   private actions?: WhyActions;
+  private getRollup?: () => RollupLike | null;
 
   constructor(
     app: App,
     row: Row | (() => Row),
     settings: Settings | (() => Settings),
     actions?: WhyActions,
+    getRollup?: () => RollupLike | null,
   ) {
     super(app);
     this.getRow = typeof row === "function" ? row : () => row;
     this.getSettings = typeof settings === "function" ? settings : () => settings;
     this.actions = actions;
+    this.getRollup = getRollup;
   }
 
   onOpen() {
@@ -348,7 +351,8 @@ export class WhyModal extends Modal {
     const row = this.getRow();
     const settings = this.getSettings();
     this.contentEl.createEl("p", { text: row.path, cls: "litmus-why-path" });
-    const { base, signal, appearance } = resolveRow(row, settings, Date.now());
+    const rollup = this.getRollup ? this.getRollup() : null;
+    const { base, signal, appearance } = resolveRow(row, settings, Date.now(), rollup);
     this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base, settings.palette));
     let signalText = describeSignal(signal.reason);
     if (signal.signalSource?.source === "own") signalText += ` (folder override on this row).`;

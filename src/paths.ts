@@ -74,6 +74,19 @@ export function setAppearance(
   return Object.fromEntries(out);
 }
 
+/** Returns `path` followed by each ancestor folder path up to (excluding) the vault root. */
+export function pathWithAncestors(path: string): string[] {
+  const out: string[] = [path];
+  let at = path;
+  for (;;) {
+    const slash = at.lastIndexOf("/");
+    if (slash <= 0) break;
+    at = at.slice(0, slash);
+    out.push(at);
+  }
+  return out;
+}
+
 /** Parses a negative inline pixel margin (e.g. "-17px") into a positive indent offset. */
 export function indentOffset(marginInlineStart: string, marginLeft = ""): number {
   const raw = (marginInlineStart || marginLeft || "").trim();

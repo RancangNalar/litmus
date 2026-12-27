@@ -79,13 +79,16 @@
 /* The solid gradient hides the theme's row backgrounds, so these replace them. */
 .nav-file-title.litmus-row.litmus-bg.litmus-bold:hover,
 .nav-folder-title.litmus-row.litmus-bg.litmus-bold:hover,
-.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:hover {
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:hover,
+.litmus-search.litmus-bg.litmus-bold:hover,
+.litmus-suggestion.litmus-bg.litmus-bold:hover {
   box-shadow: inset 0 0 0 1px var(--litmus-on);
 }
 
 .nav-file-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected),
 .nav-folder-title.litmus-row.litmus-bg.litmus-bold:is(.is-active, .is-selected),
-.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:is(.is-active, .is-selected) {
+.tree-item-self.litmus-bookmark.litmus-bg.litmus-bold:is(.is-active, .is-selected),
+.litmus-suggestion.litmus-bg.litmus-bold.is-selected {
   box-shadow: inset 0 0 0 2px var(--litmus-on);
   font-weight: var(--font-semibold);
 }

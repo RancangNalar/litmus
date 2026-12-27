@@ -255,7 +255,12 @@ export class LitmusSettingTab extends PluginSettingTab {
         items: [
           this.sample("Base and signal color", true, true),
           this.sample("Base color only", true, false),
-          this.sample("Signal color only", false, true, () => this.plugin.settings.signal !== "none"),
+          this.sample(
+            "Signal color only",
+            false,
+            true,
+            () => this.plugin.settings.signal !== "none" || this.plugin.settings.fallbackSignal !== "none",
+          ),
         ],
       },
       {
@@ -492,9 +497,16 @@ export class LitmusSettingTab extends PluginSettingTab {
             void this.save();
           });
         });
-        this.colorButton(row, `${entry.name || entry.id}: color`, () => entry.color, (c) => {
-          entry.color = c;
-        });
+        this.colorButton(
+          row,
+          `${entry.name || entry.id}: color`,
+          () => entry.color,
+          (c) => {
+            entry.color = c;
+            void this.save().then(() => this.update());
+          },
+          false,
+        );
       },
     };
   }

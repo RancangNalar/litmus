@@ -27,7 +27,7 @@ export class Surfaces {
   private styleFor: (path: string) => RowStyle | null;
   private exists: (path: string) => boolean;
   private searchWatches = new Map<HTMLElement, Watch>();
-  private bodyObserver: MutationObserver | null = null;
+  private docObservers = new Map<Document, MutationObserver>();
   private modalWatches = new Map<HTMLElement, Watch>();
   private painted = new Set<HTMLElement>();
 
@@ -46,7 +46,7 @@ export class Surfaces {
   }
 
   sync(): void {
-    this.ensureBodyObserver();
+    this.ensureDocumentObservers();
     const roots = new Set(
       this.app.workspace.getLeavesOfType("search").map((leaf) => {
         return leaf.view.containerEl.parentElement ?? leaf.view.containerEl;
@@ -81,8 +81,8 @@ export class Surfaces {
   }
 
   destroy(): void {
-    this.bodyObserver?.disconnect();
-    this.bodyObserver = null;
+    for (const observer of this.docObservers.values()) observer.disconnect();
+    this.docObservers.clear();
     for (const watch of this.searchWatches.values()) {
       watch.observer.disconnect();
       this.cancel(watch);
@@ -100,24 +100,54 @@ export class Surfaces {
     this.painted.clear();
   }
 
-  private ensureBodyObserver(): void {
-    if (this.bodyObserver || typeof activeDocument === "undefined" || !activeDocument.body) return;
+  observeDocument(doc: Document): void {
+    if (!doc.body || this.docObservers.has(doc)) return;
     // Observes direct children of body only: zero subtree overhead while idle.
-    this.bodyObserver = new MutationObserver(() => this.syncModals());
-    this.bodyObserver.observe(activeDocument.body, { childList: true });
-    this.syncModals();
+    const observer = new MutationObserver(() => this.syncModals(doc));
+    observer.observe(doc.body, { childList: true });
+    this.docObservers.set(doc, observer);
+    this.syncModals(doc);
   }
 
-  private syncModals(): void {
-    const active = new Set<HTMLElement>();
-    if (this.switcherEnabled()) {
-      activeDocument.querySelectorAll<HTMLElement>("body > .modal-container .prompt").forEach((prompt) => {
-        active.add(prompt);
-        if (!this.modalWatches.has(prompt)) this.watchModal(prompt);
-      });
+  unobserveDocument(doc: Document): void {
+    const observer = this.docObservers.get(doc);
+    if (observer) {
+      observer.disconnect();
+      this.docObservers.delete(doc);
     }
     for (const [prompt, watch] of this.modalWatches) {
-      if (!active.has(prompt)) {
+      if (prompt.ownerDocument !== doc) continue;
+      watch.observer.disconnect();
+      this.cancel(watch);
+      this.modalWatches.delete(prompt);
+    }
+  }
+
+  private ensureDocumentObservers(): void {
+    for (const doc of [...this.docObservers.keys()]) {
+      if (!doc.defaultView) this.unobserveDocument(doc);
+    }
+    const workspaceDoc = this.app.workspace.containerEl?.ownerDocument;
+    if (workspaceDoc) this.observeDocument(workspaceDoc);
+    if (typeof activeDocument !== "undefined") this.observeDocument(activeDocument);
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const doc = leaf.view.containerEl?.ownerDocument;
+      if (doc) this.observeDocument(doc);
+    });
+  }
+
+  private syncModals(doc?: Document): void {
+    const docs = doc ? [doc] : [...this.docObservers.keys()];
+    for (const targetDoc of docs) {
+      const active = new Set<HTMLElement>();
+      if (this.switcherEnabled()) {
+        targetDoc.querySelectorAll<HTMLElement>("body > .modal-container .prompt").forEach((prompt) => {
+          active.add(prompt);
+          if (!this.modalWatches.has(prompt)) this.watchModal(prompt);
+        });
+      }
+      for (const [prompt, watch] of this.modalWatches) {
+        if (prompt.ownerDocument !== targetDoc || active.has(prompt)) continue;
         watch.observer.disconnect();
         this.cancel(watch);
         this.modalWatches.delete(prompt);

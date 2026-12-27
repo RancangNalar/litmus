@@ -111,7 +111,7 @@ function rowMap(settings: Settings): Map<string, string> {
   const rows = new Map<string, unknown[]>();
   ROW_KEYS.forEach((key, i) => {
     for (const [path, choice] of Object.entries<BaseChoice | Appearance>(settings[key])) {
-      const row = rows.get(path) ?? [null, null];
+      const row = rows.get(path) ?? [null, null, null];
       row[i] = typeof choice === "string" ? choice : [choice.fill, choice.strength];
       rows.set(path, row);
     }
