@@ -227,6 +227,11 @@ export class LitmusSettingTab extends PluginSettingTab {
             desc: "Color file headings in Search results to match the File Explorer.",
             control: { type: "toggle", key: "colorSearch" },
           },
+          {
+            name: "Folder signal roll-up",
+            desc: "Show the highest-priority note signal inside a folder on the folder row.",
+            control: { type: "toggle", key: "folderRollup" },
+          },
         ],
       },
       this.paletteList(),

@@ -205,4 +205,5 @@ export class Setting {
 
 export class Menu {}
 export class MenuItem {}
+export class FuzzySuggestModal extends Modal {}
 export const Platform = { isDesktopApp: true };

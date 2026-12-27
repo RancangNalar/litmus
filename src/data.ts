@@ -98,6 +98,7 @@ export interface Settings {
   signal: SignalType;
   fallbackSignal: SignalType;
   folderSignals: Record<string, SignalType>;
+  folderRollup: boolean;
   freshColor: Color;
   staleColor: Color;
   overdueColor: Color;
@@ -139,6 +140,7 @@ export function defaultSettings(): Settings {
     signal: "modified",
     fallbackSignal: "none",
     folderSignals: {},
+    folderRollup: true,
     freshColor: "green",
     staleColor: "#888888",
     overdueColor: "red",
@@ -271,6 +273,7 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   out.depthFadeStep = num(data.depthFadeStep, 5, 30, out.depthFadeStep);
 
   if (typeof data.tagMatchNested === "boolean") out.tagMatchNested = data.tagMatchNested;
+  if (typeof data.folderRollup === "boolean") out.folderRollup = data.folderRollup;
   if (Array.isArray(data.values)) {
     out.values = data.values.filter(isObject).map((e) => ({
       value: typeof e.value === "string" ? e.value : "",

@@ -9,6 +9,8 @@ import { OrphansModal } from "./orphans-modal.ts";
 import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "./paths.ts";
 import { rowStyle } from "./resolve.ts";
 import type { Row } from "./resolve.ts";
+import { computeFolderRollups } from "./rollup.ts";
+import type { RollupSummary } from "./rollup.ts";
 import { LitmusSettingTab } from "./settings.ts";
 import { Surfaces } from "./surfaces.ts";
 import { Tabs } from "./tabs.ts";
@@ -29,6 +31,7 @@ export default class LitmusPlugin extends Plugin {
   private tabs!: Tabs;
   private surfaces!: Surfaces;
   private iconIds: Set<string> | null = null;
+  private rollupCache: Map<string, RollupSummary> | null = null;
   /** The timer of a save that has not been written yet. */
   private pendingSave: number | null = null;
 
@@ -37,9 +40,10 @@ export default class LitmusPlugin extends Plugin {
     const styleFor = (path: string) => {
       const file = this.app.vault.getAbstractFileByPath(path);
       // The vault root is not a row that can be colored.
-      return file && file.parent
-        ? rowStyle(this.row(file), this.settings, Date.now(), (id) => this.knownIcon(id))
-        : null;
+      if (!file || !file.parent) return null;
+      const now = Date.now();
+      const rollup = file instanceof TFolder ? this.getRollup(file.path, now) : null;
+      return rowStyle(this.row(file), this.settings, now, (id) => this.knownIcon(id), rollup);
     };
     this.explorer = new Explorer(
       this.app,
@@ -81,6 +85,7 @@ export default class LitmusPlugin extends Plugin {
     );
     this.registerEvent(
       metadataCache.on("changed", (file) => {
+        this.rollupCache = null;
         this.explorer.refreshPath([file.path]);
         this.bookmarks.refreshPath();
         this.tabs.refreshPath();
@@ -89,12 +94,14 @@ export default class LitmusPlugin extends Plugin {
     );
     this.registerEvent(
       vault.on("modify", (file) => {
+        this.rollupCache = null;
         this.explorer.refreshPath([file.path]);
         this.bookmarks.refreshPath();
         this.tabs.refreshPath();
         this.surfaces.refreshPath();
       }),
     );
+    this.registerEvent(vault.on("create", () => { this.rollupCache = null; }));
     this.registerEvent(
       vault.on("rename", (file, oldPath) => {
         this.followVault(file, oldPath, file.path);
@@ -105,6 +112,7 @@ export default class LitmusPlugin extends Plugin {
     );
     this.registerInterval(
       window.setInterval(() => {
+        this.rollupCache = null;
         this.explorer.restyle();
         this.bookmarks.restyle();
         this.tabs.restyle();
@@ -130,6 +138,7 @@ export default class LitmusPlugin extends Plugin {
 
   async onExternalSettingsChange() {
     this.settings = normalizeSettings(await this.loadData());
+    this.rollupCache = null;
     this.explorer.refreshAll();
     this.bookmarks.refreshAll();
     this.tabs.refreshAll();
@@ -139,11 +148,21 @@ export default class LitmusPlugin extends Plugin {
   async saveSettings() {
     this.cancelPendingSave();
     this.iconIds = null;
+    this.rollupCache = null;
     this.explorer.refreshAll();
     this.bookmarks.refreshAll();
     this.tabs.refreshAll();
     this.surfaces.sync();
     await this.saveData(this.settings);
+  }
+
+  private getRollup(folderPath: string, now: number): RollupSummary | null {
+    if (!this.settings.folderRollup) return null;
+    if (!this.rollupCache) {
+      const files = this.app.vault.getFiles().map((f) => this.row(f));
+      this.rollupCache = computeFolderRollups(files, this.settings, now);
+    }
+    return this.rollupCache.get(folderPath) ?? null;
   }
 
   private cancelPendingSave() {
@@ -222,6 +241,7 @@ export default class LitmusPlugin extends Plugin {
       changed = next.base !== base || next.appearance !== appearance || next.folderSignals !== folderSignals;
       Object.assign(this.settings, next);
     }
+    this.rollupCache = null;
     this.explorer.refreshAll();
     this.bookmarks.refreshAll();
     this.tabs.refreshAll();

@@ -1,5 +1,5 @@
 // The one resolver behind both row drawing and "Why this color?". Pure: no `obsidian` import.
-import { OFF, SIGNAL_TYPES, TINT_MIN, isColor, isFill, isStoredColor, isStrength, resolveColorToken, trimBadge } from "./data.ts";
+import { OFF, SIGNAL_TYPES, TINT_MIN, isFill, isStoredColor, isStrength, resolveColorToken, trimBadge } from "./data.ts";
 import type { BaseChoices, Color, Fill, PaletteColor, Settings, SignalType, Strength } from "./data.ts";
 import { pickIcon } from "./icons.ts";
 
@@ -36,7 +36,8 @@ export type SignalReason =
   | { type: "value"; property: string; state: "missing" | "nomatch" }
   | { type: "value"; property: string; state: "match"; value: string }
   | { type: "tag"; state: "missing" | "nomatch" }
-  | { type: "tag"; state: "match"; tag: string };
+  | { type: "tag"; state: "match"; tag: string }
+  | { type: "rollup"; count: number; fromPath: string };
 
 export interface SignalResult {
   paint: Paint | null;
@@ -290,10 +291,27 @@ export function resolveSignal(row: Row, settings: Settings, now: number): Signal
   return source.source === "default" ? primary : { ...primary, signalSource: source };
 }
 
-export function resolveRow(row: Row, settings: Settings, now: number) {
+export interface RollupLike {
+  paint: Paint;
+  badge: string;
+  count: number;
+  fromPath: string;
+  reason: SignalReason;
+}
+
+export function resolveRow(row: Row, settings: Settings, now: number, rollup?: RollupLike | null) {
+  const signal =
+    !row.file && rollup
+      ? {
+          paint: rollup.paint,
+          badge: rollup.badge,
+          icon: "",
+          reason: { type: "rollup" as const, count: rollup.count, fromPath: rollup.fromPath },
+        }
+      : resolveSignal(row, settings, now);
   return {
     base: resolveBase(row.path, settings.base, settings.palette),
-    signal: resolveSignal(row, settings, now),
+    signal,
     appearance: resolveAppearance(row.path, settings, !row.file),
   };
 }
@@ -358,8 +376,9 @@ export function rowStyle(
   settings: Settings,
   now: number,
   knownIcon: (id: string) => boolean = () => true,
+  rollup?: RollupLike | null,
 ): RowStyle | null {
-  const { base, signal, appearance } = resolveRow(row, settings, now);
+  const { base, signal, appearance } = resolveRow(row, settings, now, rollup);
   const own = cssColor(base.color ? { color: base.color } : null, settings.palette);
   let left = own;
   let right = cssColor(signal.paint, settings.palette);

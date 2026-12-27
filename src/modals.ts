@@ -211,6 +211,10 @@ function describeSignal(reason: SignalReason): string {
       }
       return `Matches tag "#${reason.tag}".`;
     }
+    case "rollup":
+      return reason.count === 1
+        ? `Rolled up from "${reason.fromPath}".`
+        : `Rolled up from ${reason.count} notes (including "${reason.fromPath}").`;
   }
 }
 

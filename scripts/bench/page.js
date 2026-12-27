@@ -93,7 +93,11 @@ async function start(data, vault) {
   const handlers = {};
   const on = (name, run) => (handlers[name] = run);
   const app = {
-    vault: { on, getAbstractFileByPath: (path) => vault.files.get(path) ?? null },
+    vault: {
+      on,
+      getAbstractFileByPath: (path) => vault.files.get(path) ?? null,
+      getFiles: () => [...vault.files.values()].filter((f) => f instanceof TFile),
+    },
     metadataCache: {
       on: (name, run) => (handlers[`meta-${name}`] = run),
       getFileCache: (file) => ({ frontmatter: file.frontmatter }),
