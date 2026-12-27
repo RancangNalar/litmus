@@ -1,6 +1,9 @@
 import { Modal, Platform, Setting } from "obsidian";
 import type { App } from "obsidian";
 import type { Settings } from "./data.ts";
+import { applyFileColorImport, parseFileColor, summarizeFileColorImport } from "./file-color.ts";
+import type { FileColorData } from "./file-color.ts";
+import { swatch } from "./modals.ts";
 import { applyImport, parseExport, serializeSettings, summarizeImport } from "./transfer.ts";
 import type { Counts, ImportMode, Imported } from "./transfer.ts";
 
@@ -157,5 +160,120 @@ export class ImportModal extends Modal {
       text: s.settings.length ? `Settings that change: ${s.settings.map((key) => SETTING_NAMES[key] ?? key).join(", ")}.` : "No other settings change.",
     });
     list.createEl("li", { text: `Imported paths missing in this vault: ${s.missing}.` });
+  }
+}
+
+export class FileColorImportModal extends Modal {
+  private settings: Settings;
+  private apply: (next: Settings) => void;
+
+  constructor(app: App, settings: Settings, apply: (next: Settings) => void) {
+    super(app);
+    this.settings = settings;
+    this.apply = apply;
+  }
+
+  onOpen() {
+    this.setTitle("Import from File Color");
+    const detected = this.contentEl.createDiv();
+    const text = this.contentEl.createEl("textarea", {
+      cls: "litmus-import",
+      attr: { "aria-label": "File Color data.json", placeholder: "Paste File Color data.json here", rows: "8" },
+    });
+    const file = this.contentEl.createEl("input", {
+      type: "file",
+      attr: { accept: ".json,application/json", "aria-label": "Choose a File Color data.json file" },
+    });
+    new Setting(this.contentEl).addButton((b) =>
+      b
+        .setButtonText("Review")
+        .setCta()
+        .onClick(() => this.review(text.value, summary)),
+    );
+    const summary = this.contentEl.createDiv({ attr: { role: "status" } });
+
+    text.addEventListener("input", () => summary.empty());
+    file.addEventListener("change", () => {
+      void file.files?.[0]?.text().then((content) => {
+        text.value = content;
+        this.review(content, summary);
+      });
+    });
+
+    const fileColorPath = `${this.app.vault.configDir}/plugins/obsidian-file-color/data.json`;
+    void this.app.vault.adapter.exists(fileColorPath).then((found) => {
+      if (!found || !this.contentEl.isConnected) return;
+      new Setting(detected)
+        .setName("Found File Color in this vault")
+        .setDesc("Load its saved palette and assignments for review.")
+        .addButton((b) =>
+          b.setButtonText("Load from File Color").onClick(() => {
+            void this.app.vault.adapter.read(fileColorPath).then((content) => {
+              text.value = content;
+              this.review(content, summary);
+            });
+          }),
+        );
+    });
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  private review(json: string, into: HTMLElement) {
+    into.empty();
+    const parsed = parseFileColor(json);
+    if (!parsed.ok) {
+      into.createEl("p", { text: parsed.error });
+      return;
+    }
+    const { data } = parsed;
+    const overview = into.createEl("ul");
+    overview.createEl("li", { text: `Palette colors found: ${data.paletteCount}.` });
+    overview.createEl("li", { text: `Mapped files and folders: ${data.entries.length}.` });
+    if (data.skipped > 0) overview.createEl("li", { text: `Skipped invalid or unmapped entries: ${data.skipped}.` });
+
+    if (data.entries.length > 0) {
+      const sample = into.createDiv({ cls: "litmus-preview-list" });
+      for (const entry of data.entries.slice(0, 8)) {
+        const row = sample.createDiv({ cls: "litmus-preview-item" });
+        swatch(row, { color: entry.color });
+        row.createSpan({ text: `${entry.path} (${entry.paletteName})` });
+      }
+      if (data.entries.length > 8) {
+        sample.createDiv({ cls: "litmus-why-path", text: `...and ${data.entries.length - 8} more` });
+      }
+    }
+
+    const exists = (path: string) => this.app.vault.getAbstractFileByPath(path) !== null;
+    const mergeSummary = summarizeFileColorImport(this.settings, data, "merge", exists);
+    if (mergeSummary.missing.length > 0) {
+      const missingBox = into.createDiv();
+      missingBox.createEl("p", { text: `Paths missing in this vault (${mergeSummary.missing.length}):` });
+      const missingList = missingBox.createEl("ul");
+      for (const path of mergeSummary.missing.slice(0, 10)) missingList.createEl("li", { text: path });
+      if (mergeSummary.missing.length > 10) {
+        missingList.createEl("li", { text: `...and ${mergeSummary.missing.length - 10} more` });
+      }
+    }
+
+    this.offer(into, data, "merge", "Merge", "Adds or updates base colors. Existing Litmus choices stay.");
+    this.offer(into, data, "replace", "Replace", "Replaces all base colors with the imported ones.");
+  }
+
+  private offer(into: HTMLElement, data: FileColorData, mode: ImportMode, label: string, description: string) {
+    const exists = (path: string) => this.app.vault.getAbstractFileByPath(path) !== null;
+    const s = summarizeFileColorImport(this.settings, data, mode, exists);
+    new Setting(into)
+      .setName(label)
+      .setDesc(`${description} ${counts("Base colors", s.rows)}`)
+      .addButton((b) => {
+        b.setButtonText(label).onClick(() => {
+          this.close();
+          this.apply(applyFileColorImport(this.settings, data, mode));
+        });
+        if (mode === "replace") b.setDestructive();
+      });
   }
 }

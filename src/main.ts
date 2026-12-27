@@ -8,7 +8,7 @@ import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "
 import { rowStyle } from "./resolve.ts";
 import type { Row } from "./resolve.ts";
 import { LitmusSettingTab } from "./settings.ts";
-import { ExportModal, ImportModal } from "./transfer-modals.ts";
+import { ExportModal, FileColorImportModal, ImportModal } from "./transfer-modals.ts";
 
 /** How often ages and due dates are re-evaluated. */
 const REFRESH_MS = 5 * 60 * 1000;
@@ -104,6 +104,13 @@ export default class LitmusPlugin extends Plugin {
     }).open();
   }
 
+  importFromFileColor(done?: () => void) {
+    new FileColorImportModal(this.app, this.settings, (next) => {
+      this.settings = next;
+      void this.saveSettings().then(() => done?.());
+    }).open();
+  }
+
   private async setRows(base: Settings["base"], appearance: Settings["appearance"]) {
     Object.assign(this.settings, { base, appearance });
     await this.saveSettings();
@@ -174,6 +181,7 @@ export default class LitmusPlugin extends Plugin {
     forActiveNote("why-this-color", "Why this color? for active note", (f) => this.why(f));
     this.addCommand({ id: "export-settings", name: "Export settings", callback: () => this.exportSettings() });
     this.addCommand({ id: "import-settings", name: "Import settings", callback: () => this.importSettings() });
+    this.addCommand({ id: "import-file-color", name: "Import from File Color", callback: () => this.importFromFileColor() });
   }
 
   private addMenus() {

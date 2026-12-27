@@ -105,7 +105,10 @@ export class LitmusSettingTab extends PluginSettingTab {
         render: (setting) => {
           setting
             .addButton((b) => b.setButtonText("Export").onClick(() => this.plugin.exportSettings()))
-            .addButton((b) => b.setButtonText("Import").onClick(() => this.plugin.importSettings(() => this.update())));
+            .addButton((b) => b.setButtonText("Import").onClick(() => this.plugin.importSettings(() => this.update())))
+            .addButton((b) =>
+              b.setButtonText("Import from File Color").onClick(() => this.plugin.importFromFileColor(() => this.update())),
+            );
         },
       },
     ];
