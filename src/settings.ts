@@ -359,6 +359,8 @@ export class LitmusSettingTab extends PluginSettingTab {
         ...settings,
         base: (base ? { "sample.md": "blue" } : {}) as Settings["base"],
         signal: signal ? settings.signal : ("none" as const),
+        fallbackSignal: signal ? settings.fallbackSignal : ("none" as const),
+        folderSignals: signal ? settings.folderSignals : {},
         appearance: {},
       };
       painter.paint(el, rowStyle(row, preview, now, (id) => this.plugin.knownIcon(id)));
