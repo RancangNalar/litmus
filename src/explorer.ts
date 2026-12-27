@@ -183,16 +183,25 @@ export class Explorer {
   private app: App;
   private styleFor: (path: string) => RowStyle | null;
   private isIndented: () => boolean;
+  private hasRails: () => boolean;
   private watches = new Map<HTMLElement, Watch>();
   /** Every row carrying our styles, including ones Obsidian has unmounted. */
   private painted = new Set<HTMLElement>();
+  /** Folders carrying a colored subtree indent rail. */
+  private paintedRails = new Set<HTMLElement>();
   /** Tracks last seen inline indent per row so style mutations from Litmus itself never loop. */
   private indents = new WeakMap<HTMLElement, number>();
 
-  constructor(app: App, styleFor: (path: string) => RowStyle | null, isIndented: () => boolean = () => true) {
+  constructor(
+    app: App,
+    styleFor: (path: string) => RowStyle | null,
+    isIndented: () => boolean = () => true,
+    hasRails: () => boolean = () => true,
+  ) {
     this.app = app;
     this.styleFor = styleFor;
     this.isIndented = isIndented;
+    this.hasRails = hasRails;
   }
 
   /** Watches explorers that appeared, forgets ones that closed, and redraws. */
@@ -241,6 +250,11 @@ export class Explorer {
     this.watches.clear();
     for (const row of this.painted) new Painter(row).paint(row, null);
     this.painted.clear();
+    for (const folder of this.paintedRails) {
+      folder.classList.remove("litmus-rail");
+      folder.style.removeProperty("--litmus-rail");
+    }
+    this.paintedRails.clear();
   }
 
   private watch(root: HTMLElement): void {
@@ -299,6 +313,24 @@ export class Explorer {
       painter.paint(row, style, { indent });
       if (style) this.painted.add(row);
       else this.painted.delete(row);
+
+      if (row.classList.contains("nav-folder-title")) {
+        const folder = row.parentElement;
+        if (folder && folder.classList.contains("nav-folder")) {
+          const rail = this.hasRails() ? (style?.railColor ?? null) : null;
+          if (rail) {
+            folder.classList.add("litmus-rail");
+            if (folder.style.getPropertyValue("--litmus-rail") !== rail) {
+              folder.style.setProperty("--litmus-rail", rail);
+            }
+            this.paintedRails.add(folder);
+          } else if (this.paintedRails.has(folder)) {
+            folder.classList.remove("litmus-rail");
+            folder.style.removeProperty("--litmus-rail");
+            this.paintedRails.delete(folder);
+          }
+        }
+      }
     });
     painter.done();
   }

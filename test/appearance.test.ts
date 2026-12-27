@@ -5,7 +5,7 @@ import { OFF, defaultSettings, normalizeSettings } from "../src/data.ts";
 import type { Settings } from "../src/data.ts";
 import { nameIcon, pickIcon } from "../src/icons.ts";
 import { deleteChoices, indentOffset, renameChoices, setAppearance, setBase } from "../src/paths.ts";
-import { resolveAppearance, rowStyle } from "../src/resolve.ts";
+import { effectiveTint, pathDepth, resolveAppearance, rowStyle } from "../src/resolve.ts";
 
 const settings = (over: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...over });
 
@@ -80,6 +80,20 @@ describe("appearance", () => {
     assert.equal(defaultSettings().indentBand, true);
     assert.equal(normalizeSettings({ indentBand: false }).indentBand, false);
     assert.equal(normalizeSettings({ indentBand: "nope" }).indentBand, true);
+  });
+  test("pathDepth, effectiveTint, and folder railColor", () => {
+    assert.equal(pathDepth("Root.md"), 0);
+    assert.equal(pathDepth("A/B/C.md"), 2);
+    assert.equal(effectiveTint(30, 2, false, 15), 30);
+    assert.equal(effectiveTint(30, 0, true, 15), 30);
+    assert.equal(effectiveTint(30, 1, true, 20), 24);
+    assert.equal(effectiveTint(30, 10, true, 30), 5);
+    assert.equal(defaultSettings().indentRails, true);
+    assert.equal(defaultSettings().depthFade, false);
+    const s = settings({ base: { Studio: "blue" }, depthFade: true, depthFadeStep: 20 });
+    assert.equal(rowStyle({ path: "Studio" }, s, 0)?.railColor, "var(--color-blue)");
+    assert.equal(rowStyle({ path: "Studio/Note.md", file: { ctime: 0, mtime: 0 } }, s, 0)?.railColor, null);
+    assert.equal(rowStyle({ path: "Studio/Note.md", file: { ctime: 0, mtime: 0 } }, s, 0)?.tint, 20);
   });
 });
 

@@ -75,6 +75,9 @@ export interface Settings {
   autoIcons: boolean;
   colorBookmarks: boolean;
   indentBand: boolean;
+  indentRails: boolean;
+  depthFade: boolean;
+  depthFadeStep: number;
   colorTabs: boolean;
   singleColor: SingleColor;
   /** Strength of the soft background tint, in percent. */
@@ -114,6 +117,9 @@ export function defaultSettings(): Settings {
     autoIcons: false,
     colorBookmarks: true,
     indentBand: true,
+    indentRails: true,
+    depthFade: false,
+    depthFadeStep: 12,
     colorTabs: true,
     singleColor: "fade",
     tint: 25,
@@ -164,6 +170,8 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   if (typeof data.autoIcons === "boolean") out.autoIcons = data.autoIcons;
   if (typeof data.colorBookmarks === "boolean") out.colorBookmarks = data.colorBookmarks;
   if (typeof data.indentBand === "boolean") out.indentBand = data.indentBand;
+  if (typeof data.indentRails === "boolean") out.indentRails = data.indentRails;
+  if (typeof data.depthFade === "boolean") out.depthFade = data.depthFade;
   if (typeof data.colorTabs === "boolean") out.colorTabs = data.colorTabs;
   if (isSingleColor(data.singleColor)) out.singleColor = data.singleColor;
   if ((SIGNAL_TYPES as readonly unknown[]).includes(data.signal)) out.signal = data.signal as SignalType;
@@ -180,6 +188,7 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   out.ageDays = num(data.ageDays, 1, 36500, out.ageDays);
   out.soonDays = num(data.soonDays, 0, 36500, out.soonDays);
   out.tint = num(data.tint, TINT_MIN, TINT_MAX, out.tint);
+  out.depthFadeStep = num(data.depthFadeStep, 5, 30, out.depthFadeStep);
 
   if (typeof data.tagMatchNested === "boolean") out.tagMatchNested = data.tagMatchNested;
   if (Array.isArray(data.values)) {

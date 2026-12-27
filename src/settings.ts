@@ -173,6 +173,22 @@ export class LitmusSettingTab extends PluginSettingTab {
             control: { type: "toggle", key: "indentBand" },
           },
           {
+            name: "Subtree indent rails",
+            desc: "Color each folder's vertical indent guide line with its base color.",
+            control: { type: "toggle", key: "indentRails" },
+          },
+          {
+            name: "Depth fade",
+            desc: "Gently soften background tint strength for deeper nested folders and files.",
+            control: { type: "toggle", key: "depthFade" },
+          },
+          {
+            name: "Depth fade per level",
+            desc: "Percent tint reduction per nesting level.",
+            visible: () => this.plugin.settings.depthFade,
+            control: { type: "slider", key: "depthFadeStep", min: 5, max: 30, step: 1 },
+          },
+          {
             name: "Color open tabs",
             desc: "Color open file tab headers to match the File Explorer.",
             control: { type: "toggle", key: "colorTabs" },

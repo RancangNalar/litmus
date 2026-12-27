@@ -1,5 +1,5 @@
 // The one resolver behind both row drawing and "Why this color?". Pure: no `obsidian` import.
-import { OFF, isColor, isFill, isStrength, trimBadge } from "./data.ts";
+import { OFF, TINT_MIN, isColor, isFill, isStrength, trimBadge } from "./data.ts";
 import type { BaseChoices, Color, Fill, Settings, Strength } from "./data.ts";
 import { pickIcon } from "./icons.ts";
 
@@ -266,6 +266,23 @@ export interface RowStyle {
   icon: string | null;
   /** Icons follow the base color only, never the signal. */
   iconColor: string | null;
+  /** Folder subtree indent rail color (follows base color only). */
+  railColor: string | null;
+}
+
+/** Nesting depth of a vault path (0 for top-level items). */
+export function pathDepth(path: string): number {
+  let depth = 0;
+  for (let i = 0; i < path.length; i++) {
+    if (path.charCodeAt(i) === 47) depth++;
+  }
+  return depth;
+}
+
+/** Reduces tint strength with nesting depth when depth fade is enabled. */
+export function effectiveTint(tint: number, depth: number, fade: boolean, step: number): number {
+  if (!fade || depth <= 0) return tint;
+  return Math.max(TINT_MIN, Math.round(tint * Math.pow(1 - step / 100, depth)));
 }
 
 /** Explains a row where only one end has a color of its own, else null. */
@@ -300,10 +317,11 @@ export function rowStyle(
     left,
     right,
     badge: signal.badge,
-    tint: settings.tint,
+    tint: effectiveTint(settings.tint, pathDepth(row.path), settings.depthFade, settings.depthFadeStep),
     fill: appearance.fill.value,
     strength: appearance.strength.value,
     icon,
     iconColor: icon ? own : null,
+    railColor: !row.file ? own : null,
   };
 }

@@ -209,6 +209,7 @@ describe("drawing", () => {
       strength: "soft",
       icon: null,
       iconColor: null,
+      railColor: null,
     });
     assert.equal(rowStyle(note(), s, NOW)?.right, null);
     assert.equal(rowStyle(note({ status: "done" }), { ...s, base: {} }, NOW)?.left, null);
