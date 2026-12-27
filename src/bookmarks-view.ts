@@ -35,7 +35,7 @@ function directChildrenByClass(parent: Element, cls: string): HTMLElement[] {
   const result: HTMLElement[] = [];
   for (let i = 0; i < parent.children.length; i++) {
     const child = parent.children[i];
-    if (child.instanceOf(HTMLElement) && child.classList.contains(cls)) result.push(child);
+    if (child.nodeType === 1 && child.classList.contains(cls)) result.push(child as HTMLElement);
   }
   return result;
 }
@@ -43,7 +43,7 @@ function directChildrenByClass(parent: Element, cls: string): HTMLElement[] {
 function firstDirectChildByClass(parent: Element, cls: string): HTMLElement | null {
   for (let i = 0; i < parent.children.length; i++) {
     const child = parent.children[i];
-    if (child.instanceOf(HTMLElement) && child.classList.contains(cls)) return child;
+    if (child.nodeType === 1 && child.classList.contains(cls)) return child as HTMLElement;
   }
   return null;
 }

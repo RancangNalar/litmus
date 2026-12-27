@@ -33,6 +33,7 @@ export const getIconIds = () => ids;
 export class TAbstractFile {}
 export class TFile extends TAbstractFile {}
 export class TFolder extends TAbstractFile {}
+export class FileView {}
 
 export class Plugin {
   constructor(app, data) {

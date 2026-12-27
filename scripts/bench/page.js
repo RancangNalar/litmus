@@ -102,6 +102,7 @@ async function start(data, vault) {
       on,
       onLayoutReady: (run) => run(),
       getLeavesOfType: () => [{ view: { containerEl: view } }],
+      iterateAllLeaves: () => {},
       getActiveFile: () => null,
     },
   };
