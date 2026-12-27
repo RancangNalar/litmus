@@ -1,6 +1,7 @@
 // Colors open workspace file tab headers to match File Explorer rows.
 import { FileView } from "obsidian";
 import type { App, WorkspaceLeaf } from "obsidian";
+import { over, rgb } from "./contrast.ts";
 import { ColorReader, Painter } from "./explorer.ts";
 import type { RowStyle } from "./resolve.ts";
 import { tabFilePath } from "./tabs-logic.ts";
@@ -63,9 +64,20 @@ export class Tabs {
         const reader = this.readerFor(doc, el);
         seen.add(el);
         el.classList.add("litmus-tab");
-        // Paint styles and CSS vars on the tab header, with CSS targeting > .workspace-tab-header-inner
-        // so Obsidian's ::before/::after tab ears remain completely intact.
         new Painter(el, reader).paint(el, style, { icon: false });
+        // Match Obsidian's active tab curved ears (::before / ::after box-shadow) to the exact gradient ends.
+        if (style.fill === "background" && (style.left !== null || style.right !== null)) {
+          const baseBg = reader.read("var(--tab-background-active)");
+          const endColor = (css: string | null) => {
+            if (!css) return rgb(baseBg);
+            return rgb(style.strength === "bold" ? reader.read(css) : over(reader.read(css), baseBg, style.tint / 100));
+          };
+          el.style.setProperty("--litmus-tab-ear-left", endColor(el.style.getPropertyValue("--litmus-left") || style.left));
+          el.style.setProperty("--litmus-tab-ear-right", endColor(el.style.getPropertyValue("--litmus-right") || style.right));
+        } else {
+          el.style.removeProperty("--litmus-tab-ear-left");
+          el.style.removeProperty("--litmus-tab-ear-right");
+        }
         syncTabBadge(el, style.badge);
         this.painted.add(el);
       });
@@ -98,6 +110,8 @@ export class Tabs {
 
   private clearTab(el: HTMLElement): void {
     el.classList.remove("litmus-tab");
+    el.style.removeProperty("--litmus-tab-ear-left");
+    el.style.removeProperty("--litmus-tab-ear-right");
     syncTabBadge(el, "");
     new Painter(el).paint(el, null, { icon: false });
   }

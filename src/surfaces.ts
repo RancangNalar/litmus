@@ -4,6 +4,16 @@ import { ColorReader, Painter } from "./explorer.ts";
 import type { RowStyle } from "./resolve.ts";
 import { resolveSearchPath, resolveSuggestionPath } from "./surfaces-logic.ts";
 
+interface SearchDomResult {
+  el?: HTMLElement;
+}
+
+interface SearchLeafView {
+  dom?: {
+    resultDomLookup?: Map<{ path?: string }, SearchDomResult>;
+  };
+}
+
 interface Watch {
   observer: MutationObserver;
   colors: ColorReader;
@@ -156,7 +166,30 @@ export class Surfaces {
     const painter = new Painter(root, watch.colors);
     const seen = new Set<HTMLElement>();
     if (this.searchEnabled()) {
+      const matched = new Set<HTMLElement>();
+      // Prefer Obsidian's exact resultDomLookup (handles duplicate note names in different folders).
+      for (const leaf of this.app.workspace.getLeavesOfType("search")) {
+        const container = leaf.view.containerEl.parentElement ?? leaf.view.containerEl;
+        if (container !== root) continue;
+        const lookup = (leaf.view as unknown as SearchLeafView).dom?.resultDomLookup;
+        if (!lookup || typeof lookup.forEach !== "function") continue;
+        lookup.forEach((entry, file) => {
+          const path = typeof file?.path === "string" ? file.path : "";
+          if (!path || !entry?.el) return;
+          const titleEl = entry.el.querySelector<HTMLElement>(".search-result-file-title");
+          if (!titleEl) return;
+          matched.add(titleEl);
+          const style = this.styleFor(path);
+          if (!style) return;
+          seen.add(titleEl);
+          titleEl.classList.add("litmus-search");
+          painter.paint(titleEl, style, { icon: false });
+          this.painted.add(titleEl);
+        });
+      }
+      // Fallback for any row not in resultDomLookup (e.g. if Obsidian changes internal shape).
       root.querySelectorAll<HTMLElement>(".search-result-file-title").forEach((el) => {
+        if (matched.has(el)) return;
         const raw = el.getAttribute("data-path") ?? el.querySelector(".tree-item-inner")?.textContent ?? "";
         const path = resolveSearchPath(raw, this.exists);
         if (!path) return;

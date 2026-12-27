@@ -38,11 +38,12 @@ export class LitmusSettingTab extends PluginSettingTab {
   private samples = new Set<{ el: HTMLElement; base: boolean; signal: boolean }>();
   /** Keeps a value's row its own while others are added, moved or deleted. */
   private ids = new WeakMap<ValueEntry, string>();
+  private ruleIds = new WeakMap<BaseRule, string>();
   private nextId = 1;
   private draftValueProperty: string | null = null;
   private draftValues: ValueEntry[] | null = null;
   private draftTags: ValueEntry[] | null = null;
-  private previewEl: HTMLElement | null = null;
+  private previewEls = new Set<HTMLElement>();
 
   constructor(app: App, plugin: LitmusPlugin) {
     super(app, plugin);
@@ -51,7 +52,7 @@ export class LitmusSettingTab extends PluginSettingTab {
 
   hide(): void {
     this.resetDraft();
-    this.previewEl = null;
+    this.previewEls.clear();
     super.hide();
   }
 
@@ -519,13 +520,15 @@ export class LitmusSettingTab extends PluginSettingTab {
         void this.save();
         this.update();
       },
-      items: rules.map((rule, idx) => this.baseRuleRow(rule, idx)),
+      items: rules.map((rule) => this.baseRuleRow(rule)),
     };
   }
 
-  private baseRuleRow(rule: BaseRule, index: number): SettingDefinition<Key> {
+  private baseRuleRow(rule: BaseRule): SettingDefinition<Key> {
+    let id = this.ruleIds.get(rule);
+    if (!id) this.ruleIds.set(rule, (id = `rule-${this.nextId++}`));
     return {
-      id: `rule-${index}-${rule.pattern}`,
+      id,
       name: rule.pattern || "New rule",
       searchable: false,
       render: (row) => {
@@ -611,10 +614,10 @@ export class LitmusSettingTab extends PluginSettingTab {
       render: (setting) => {
         setting.setClass("litmus-sample-row");
         const box = setting.settingEl.createDiv({ cls: "litmus-preview" });
-        this.previewEl = box;
+        this.previewEls.add(box);
         this.drawPreview();
         return () => {
-          if (this.previewEl === box) this.previewEl = null;
+          this.previewEls.delete(box);
           box.remove();
         };
       },
@@ -622,8 +625,11 @@ export class LitmusSettingTab extends PluginSettingTab {
   }
 
   private drawPreview() {
-    const box = this.previewEl;
-    if (!box) return;
+    if (this.previewEls.size === 0) return;
+    for (const box of this.previewEls) this.renderPreviewInto(box);
+  }
+
+  private renderPreviewInto(box: HTMLElement) {
     box.empty();
     if (!this.isDraftDirty()) {
       box.createDiv({

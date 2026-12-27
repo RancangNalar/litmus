@@ -227,7 +227,7 @@
   }
 }
 
-.litmus-row[data-litmus-badge]::after {
+.litmus-row:not(.litmus-tab)[data-litmus-badge]::after {
   content: attr(data-litmus-badge);
   flex: none;
   margin-inline-start: auto;
@@ -355,44 +355,56 @@
   color: var(--text-muted);
 }
 
-/* Open workspace tab headers: paint > .workspace-tab-header-inner so Obsidian's ::before/::after tab ears stay intact. */
-.workspace-tab-header.litmus-tab[data-litmus-badge]::after {
-  content: none;
-}
-
-.workspace-tab-header.litmus-tab.litmus-bg > .workspace-tab-header-inner {
+/* Open workspace tab headers: fill the full tab shape and match Obsidian's curved ears to both gradient ends. */
+.workspace-tab-header.litmus-tab.litmus-bg {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) var(--litmus-tint, 25%), transparent),
     color-mix(in srgb, var(--litmus-to) var(--litmus-tint, 25%), transparent)
   );
-  border-radius: var(--radius-s);
+}
+
+.workspace-tab-header.litmus-tab.litmus-bg.is-active::before {
+  box-shadow:
+    inset 0 0 0 var(--tab-outline-width) var(--tab-outline-color),
+    0 0 0 40px var(--litmus-tab-ear-left, var(--tab-background-active));
+}
+
+.workspace-tab-header.litmus-tab.litmus-bg.is-active::after {
+  box-shadow:
+    inset 0 0 0 var(--tab-outline-width) var(--tab-outline-color),
+    0 0 0 40px var(--litmus-tab-ear-right, var(--tab-background-active));
+}
+
+.workspace-tab-header.litmus-tab.litmus-bg:not(.is-active) {
+  border-radius: var(--tab-radius) var(--tab-radius) 0 0;
+  margin-inline: 1px;
 }
 
 .workspace-tab-header.litmus-tab.litmus-bg:not(.is-active) > .workspace-tab-header-inner .workspace-tab-header-inner-title {
   color: var(--text-normal);
 }
 
-.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom) > .workspace-tab-header-inner {
+.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom) {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) 55%, transparent),
     color-mix(in srgb, var(--litmus-to) 55%, transparent)
   );
   background-repeat: no-repeat;
-  background-size: 100% 2px;
+  background-size: 100% 3px;
   background-position: top;
 }
 
-.workspace-tab-header.litmus-tab.litmus-bottom > .workspace-tab-header-inner {
+.workspace-tab-header.litmus-tab.litmus-bottom {
   background-position: bottom;
 }
 
-.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom).litmus-bold > .workspace-tab-header-inner {
+.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom).litmus-bold {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
 }
 
-.workspace-tab-header.litmus-tab.litmus-bg.litmus-bold > .workspace-tab-header-inner {
+.workspace-tab-header.litmus-tab.litmus-bg.litmus-bold {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
   color: var(--litmus-on);
 }
@@ -422,7 +434,7 @@
 }
 
 @media (forced-colors: active) {
-  .workspace-tab-header.litmus-tab.litmus-bg.litmus-bold > .workspace-tab-header-inner {
+  .workspace-tab-header.litmus-tab.litmus-bg.litmus-bold {
     background-image: none;
   }
 
