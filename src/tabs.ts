@@ -19,12 +19,9 @@ function syncTabBadge(tabEl: HTMLElement, badge: string): void {
     if (existing.textContent !== badge) existing.textContent = badge;
     return;
   }
-  const el = tabEl.ownerDocument.createElement("span");
-  el.className = "litmus-tab-badge";
-  el.textContent = badge;
+  const el = inner.createSpan({ cls: "litmus-tab-badge", text: badge });
   const close = inner.querySelector(":scope > .workspace-tab-header-inner-close-button");
   if (close) inner.insertBefore(el, close);
-  else inner.appendChild(el);
 }
 
 export class Tabs {
