@@ -8,7 +8,7 @@ import {
   TINT_MIN,
   trimBadge,
 } from "./data.ts";
-import type { Color, Settings, SignalType, ValueEntry } from "./data.ts";
+import type { Color, PaletteColor, Settings, SignalType, ValueEntry } from "./data.ts";
 import { Painter } from "./explorer.ts";
 import type LitmusPlugin from "./main.ts";
 import { ColorModal, swatch } from "./modals.ts";
@@ -216,6 +216,7 @@ export class LitmusSettingTab extends PluginSettingTab {
           },
         ],
       },
+      this.paletteList(),
       {
         type: "group",
         heading: "Sample",
@@ -380,6 +381,52 @@ export class LitmusSettingTab extends PluginSettingTab {
         min,
         step: 1,
         validate: (n) => (Number.isInteger(n) && n >= min ? undefined : `Use a whole number, ${min} or more.`),
+      },
+    };
+  }
+
+  private paletteList(): SettingDefinitionItem<Key> {
+    const { palette } = this.plugin.settings;
+    return {
+      type: "list",
+      heading: "Named palette",
+      emptyState: "No named swatches yet.",
+      addItem: {
+        name: "Add swatch",
+        action: () => {
+          const id = `swatch-${Date.now().toString(36)}-${palette.length + 1}`;
+          palette.push({ id, name: "New swatch", color: "blue" });
+          void this.save();
+          this.update();
+        },
+      },
+      onDelete: (index) => {
+        palette.splice(index, 1);
+        void this.save();
+        this.update();
+      },
+      items: palette.map((entry) => this.paletteRow(entry)),
+    };
+  }
+
+  private paletteRow(entry: PaletteColor): SettingDefinition<Key> {
+    return {
+      id: `palette-${entry.id}`,
+      name: entry.name || entry.id,
+      searchable: false,
+      render: (row) => {
+        row.setClass("litmus-value");
+        row.addText((t) => {
+          t.inputEl.addClass("litmus-value-input");
+          t.setPlaceholder("Name").setValue(entry.name);
+          t.onChange((v) => {
+            entry.name = v;
+            void this.save();
+          });
+        });
+        this.colorButton(row, `${entry.name || entry.id}: color`, () => entry.color, (c) => {
+          entry.color = c;
+        });
       },
     };
   }

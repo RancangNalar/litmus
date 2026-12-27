@@ -1,7 +1,18 @@
 import { Modal, Setting } from "obsidian";
 import type { App } from "obsidian";
-import { FILLS, FILL_NAMES, STRENGTHS, STRENGTH_NAMES, THEME_COLORS, isColor, isFill, isStrength } from "./data.ts";
-import type { Appearance, Color, Settings } from "./data.ts";
+import {
+  FILLS,
+  FILL_NAMES,
+  PALETTE_PREFIX,
+  STRENGTHS,
+  STRENGTH_NAMES,
+  THEME_COLORS,
+  formatColorToken,
+  isColor,
+  isFill,
+  isStrength,
+} from "./data.ts";
+import type { Appearance, Color, PaletteColor, Settings } from "./data.ts";
 import type { AppearancePatch } from "./paths.ts";
 import { cssColor, describeSingle, resolveRow } from "./resolve.ts";
 import type { BaseResult, Paint, Row, SignalReason, Sourced } from "./resolve.ts";
@@ -18,16 +29,36 @@ export class ColorModal extends Modal {
   private heading: string;
   private current: Color | undefined;
   private onPick: (color: Color) => void;
+  private palette: readonly PaletteColor[];
 
-  constructor(app: App, heading: string, current: Color | undefined, onPick: (color: Color) => void) {
+  constructor(
+    app: App,
+    heading: string,
+    current: Color | undefined,
+    onPick: (color: Color) => void,
+    palette: readonly PaletteColor[] = [],
+  ) {
     super(app);
     this.heading = heading;
     this.current = current;
     this.onPick = onPick;
+    this.palette = palette;
   }
 
   onOpen() {
     this.setTitle(this.heading);
+    if (this.palette.length > 0) {
+      this.contentEl.createEl("div", { text: "Named palette", cls: "setting-item-name" });
+      const named = this.contentEl.createDiv({ cls: "litmus-colors" });
+      for (const entry of this.palette) {
+        const ref = `${PALETTE_PREFIX}${entry.id}`;
+        const button = named.createEl("button", { cls: "litmus-color" });
+        swatch(button, { color: entry.color });
+        button.createSpan({ text: entry.name || entry.id });
+        button.setAttribute("aria-pressed", String(ref === this.current));
+        button.addEventListener("click", () => this.pick(ref));
+      }
+    }
     const grid = this.contentEl.createDiv({ cls: "litmus-colors" });
     for (const name of THEME_COLORS) {
       const button = grid.createEl("button", { cls: "litmus-color" });
@@ -69,12 +100,12 @@ export class ColorModal extends Modal {
   }
 }
 
-function describeBase(base: BaseResult): string {
+function describeBase(base: BaseResult, palette: readonly PaletteColor[] = []): string {
   switch (base.source) {
     case "own":
-      return `${base.color}, chosen on this row.`;
+      return `${formatColorToken(base.rawColor ?? base.color, palette)}, chosen on this row.`;
     case "inherited":
-      return `${base.color}, inherited from "${base.from}".`;
+      return `${formatColorToken(base.rawColor ?? base.color, palette)}, inherited from "${base.from}".`;
     case "off":
       return `No color: base color is turned off on "${base.from}".`;
     case "none":
@@ -216,7 +247,7 @@ export class WhyModal extends Modal {
     this.setTitle("Why this color?");
     this.contentEl.createEl("p", { text: this.row.path, cls: "litmus-why-path" });
     const { base, signal, appearance } = resolveRow(this.row, this.settings, Date.now());
-    this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base));
+    this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base, this.settings.palette));
     this.line("Right (signal)", signal.paint, describeSignal(signal.reason));
     const { fill, strength } = appearance;
     const single = describeSingle(base, signal, fill.value, this.settings);

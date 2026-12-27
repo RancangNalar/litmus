@@ -55,8 +55,46 @@ export interface ValueEntry {
   icon: string;
 }
 
+export interface PaletteColor {
+  id: string;
+  name: string;
+  /** A theme color name or "#rrggbb". */
+  color: Color;
+}
+
+export const PALETTE_PREFIX = "palette:";
+
+export function isPaletteRef(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith(PALETTE_PREFIX) && value.length > PALETTE_PREFIX.length;
+}
+
+export function isStoredColor(value: unknown): value is Color {
+  return isColor(value) || isPaletteRef(value);
+}
+
+/** Resolves a theme color, hex color, or `palette:<id>` reference to a drawable Color, or null if missing. */
+export function resolveColorToken(token: Color | null | undefined, palette: readonly PaletteColor[] = []): Color | null {
+  if (!token) return null;
+  if (isPaletteRef(token)) {
+    const id = token.slice(PALETTE_PREFIX.length);
+    const entry = palette.find((p) => p.id === id);
+    return entry && isColor(entry.color) ? entry.color : null;
+  }
+  return isColor(token) ? token : null;
+}
+
+export function formatColorToken(token: Color, palette: readonly PaletteColor[] = []): string {
+  if (isPaletteRef(token)) {
+    const id = token.slice(PALETTE_PREFIX.length);
+    const entry = palette.find((p) => p.id === id);
+    return entry ? `${entry.name || id} (${entry.color})` : `deleted swatch (${id})`;
+  }
+  return token;
+}
+
 export interface Settings {
   base: BaseChoices;
+  palette: PaletteColor[];
   signal: SignalType;
   freshColor: Color;
   staleColor: Color;
@@ -95,6 +133,7 @@ export const TINT_MAX = 60;
 export function defaultSettings(): Settings {
   return {
     base: {},
+    palette: [],
     signal: "modified",
     freshColor: "green",
     staleColor: "#888888",
@@ -169,8 +208,23 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
 
   if (isObject(data.base)) {
     out.base = Object.fromEntries(
-      Object.entries(data.base).filter((e): e is [string, string] => e[1] === OFF || isColor(e[1])),
+      Object.entries(data.base).filter((e): e is [string, string] => e[1] === OFF || isStoredColor(e[1])),
     );
+  }
+  if (Array.isArray(data.palette)) {
+    const seen = new Set<string>();
+    const list: PaletteColor[] = [];
+    for (const item of data.palette) {
+      if (!isObject(item) || typeof item.id !== "string" || !item.id.trim() || seen.has(item.id.trim())) continue;
+      const id = item.id.trim();
+      seen.add(id);
+      list.push({
+        id,
+        name: typeof item.name === "string" ? item.name.trim() : "",
+        color: isColor(item.color) ? item.color : "blue",
+      });
+    }
+    out.palette = list;
   }
   if (isObject(data.appearance)) out.appearance = normalizeAppearance(data.appearance);
   if (isFill(data.fill)) out.fill = data.fill;

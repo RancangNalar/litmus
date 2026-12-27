@@ -1,5 +1,6 @@
 import { FuzzySuggestModal, Modal, Setting, TFolder } from "obsidian";
 import type { App, TAbstractFile } from "obsidian";
+import { resolveColorToken } from "./data.ts";
 import type { Settings } from "./data.ts";
 import { swatch } from "./modals.ts";
 import { findOrphans, pruneOrphans, relinkOrphan } from "./orphans.ts";
@@ -81,7 +82,10 @@ export class OrphansModal extends Modal {
       if (ov.length) parts.push(ov.join(", "));
     }
     const row = new Setting(this.contentEl).setName(entry.path).setDesc(parts.join(" | "));
-    if (entry.base && entry.base !== "off") swatch(row.nameEl, { color: entry.base });
+    if (entry.base && entry.base !== "off") {
+      const resolved = resolveColorToken(entry.base, this.getSettings().palette);
+      if (resolved) swatch(row.nameEl, { color: resolved });
+    }
     row.addButton((b) =>
       b.setButtonText("Relink").onClick(() => {
         new PathPickerModal(this.app, (newPath) => {

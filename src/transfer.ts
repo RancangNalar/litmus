@@ -1,6 +1,6 @@
 // Export and import of settings. Pure: no `obsidian` import.
 import { defaultSettings, isObject, normalizeSettings } from "./data.ts";
-import type { Appearance, BaseChoice, Settings, ValueEntry } from "./data.ts";
+import type { Appearance, BaseChoice, PaletteColor, Settings, ValueEntry } from "./data.ts";
 
 export const FORMAT = "litmus-settings";
 export const VERSION = 1;
@@ -48,6 +48,16 @@ function mergeValues(current: ValueEntry[], incoming: ValueEntry[]): ValueEntry[
   return out;
 }
 
+function mergePalette(current: PaletteColor[], incoming: PaletteColor[]): PaletteColor[] {
+  const out = current.map((e) => ({ ...e }));
+  for (const entry of incoming) {
+    const at = out.findIndex((e) => e.id === entry.id);
+    if (at < 0) out.push(entry);
+    else out[at] = entry;
+  }
+  return out;
+}
+
 export type ImportMode = "merge" | "replace";
 
 /** The settings an import would produce. Neither argument is changed. */
@@ -64,6 +74,8 @@ export function applyImport(current: Settings, data: Imported, mode: ImportMode)
   if (isObject(data.base)) next.base = { ...current.base, ...next.base };
   if (isObject(data.appearance)) next.appearance = { ...current.appearance, ...next.appearance };
   if (Array.isArray(data.values)) next.values = mergeValues(current.values, next.values);
+  if (Array.isArray(data.tags)) next.tags = mergeValues(current.tags, next.tags);
+  if (Array.isArray(data.palette)) next.palette = mergePalette(current.palette, next.palette);
   return next;
 }
 

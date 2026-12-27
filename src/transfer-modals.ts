@@ -11,6 +11,7 @@ const FILE_NAME = "litmus-settings.json";
 
 const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   signal: "signal",
+  palette: "named palette",
   freshColor: "fresh color",
   staleColor: "stale color",
   overdueColor: "overdue color",

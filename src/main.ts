@@ -238,7 +238,13 @@ export default class LitmusPlugin extends Plugin {
 
   private pickColor(files: TAbstractFile[]) {
     const current = files.length === 1 ? this.settings.base[files[0].path] : undefined;
-    new ColorModal(this.app, `Base color for ${nameOf(files)}`, current, (c) => this.applyChoice(files, c)).open();
+    new ColorModal(
+      this.app,
+      `Base color for ${nameOf(files)}`,
+      current,
+      (c) => this.applyChoice(files, c),
+      this.settings.palette,
+    ).open();
   }
 
   private pickAppearance(files: TAbstractFile[]) {

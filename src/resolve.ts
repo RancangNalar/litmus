@@ -1,6 +1,6 @@
 // The one resolver behind both row drawing and "Why this color?". Pure: no `obsidian` import.
-import { OFF, TINT_MIN, isColor, isFill, isStrength, trimBadge } from "./data.ts";
-import type { BaseChoices, Color, Fill, Settings, Strength } from "./data.ts";
+import { OFF, TINT_MIN, isColor, isFill, isStoredColor, isStrength, resolveColorToken, trimBadge } from "./data.ts";
+import type { BaseChoices, Color, Fill, PaletteColor, Settings, Strength } from "./data.ts";
 import { pickIcon } from "./icons.ts";
 
 export interface FileFacts {
@@ -19,8 +19,8 @@ export interface Row {
 }
 
 export type BaseResult =
-  | { color: Color; source: "own" }
-  | { color: Color; source: "inherited"; from: string }
+  | { color: Color; rawColor?: Color; source: "own" }
+  | { color: Color; rawColor?: Color; source: "inherited"; from: string }
   | { color: null; source: "off"; from: string }
   | { color: null; source: "none" };
 
@@ -57,13 +57,20 @@ function own<T>(record: Record<string, T>, key: string): T | undefined {
 }
 
 /** Own choice beats the nearest ancestor with a choice. An ancestor set to Off ends the search. */
-export function resolveBase(path: string, choices: BaseChoices): BaseResult {
+export function resolveBase(path: string, choices: BaseChoices, palette: readonly PaletteColor[] = []): BaseResult {
   let at = path;
   for (;;) {
     const choice = own(choices, at);
     if (choice === OFF) return { color: null, source: "off", from: at };
-    if (isColor(choice)) {
-      return at === path ? { color: choice, source: "own" } : { color: choice, source: "inherited", from: at };
+    if (isStoredColor(choice)) {
+      const color = resolveColorToken(choice, palette);
+      if (color) {
+        const extra = choice !== color ? { rawColor: choice } : {};
+        return at === path
+          ? { color, ...extra, source: "own" }
+          : { color, ...extra, source: "inherited", from: at };
+      }
+      return { color: null, source: "none" };
     }
     const slash = at.lastIndexOf("/");
     if (slash <= 0) return { color: null, source: "none" };
@@ -259,7 +266,7 @@ export function resolveSignal(row: Row, settings: Settings, now: number): Signal
 
 export function resolveRow(row: Row, settings: Settings, now: number) {
   return {
-    base: resolveBase(row.path, settings.base),
+    base: resolveBase(row.path, settings.base, settings.palette),
     signal: resolveSignal(row, settings, now),
     appearance: resolveAppearance(row.path, settings, !row.file),
   };
