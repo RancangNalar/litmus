@@ -5,6 +5,7 @@ import { OFF, normalizeSettings } from "./data.ts";
 import type { BaseChoice, Settings } from "./data.ts";
 import { Explorer } from "./explorer.ts";
 import { AppearanceModal, ColorModal, WhyModal } from "./modals.ts";
+import { OrphansModal } from "./orphans-modal.ts";
 import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "./paths.ts";
 import { rowStyle } from "./resolve.ts";
 import type { Row } from "./resolve.ts";
@@ -187,6 +188,17 @@ export default class LitmusPlugin extends Plugin {
     }).open();
   }
 
+  manageOrphans(done?: () => void) {
+    new OrphansModal(
+      this.app,
+      () => this.settings,
+      (next) => {
+        this.settings = next;
+        void this.saveSettings().then(() => done?.());
+      },
+    ).open();
+  }
+
   private async setRows(base: Settings["base"], appearance: Settings["appearance"]) {
     Object.assign(this.settings, { base, appearance });
     await this.saveSettings();
@@ -261,6 +273,7 @@ export default class LitmusPlugin extends Plugin {
     this.addCommand({ id: "export-settings", name: "Export settings", callback: () => this.exportSettings() });
     this.addCommand({ id: "import-settings", name: "Import settings", callback: () => this.importSettings() });
     this.addCommand({ id: "import-file-color", name: "Import from File Color", callback: () => this.importFromFileColor() });
+    this.addCommand({ id: "manage-orphans", name: "Manage orphaned paths", callback: () => this.manageOrphans() });
   }
 
   private addMenus() {

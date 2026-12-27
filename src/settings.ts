@@ -12,6 +12,7 @@ import type { Color, Settings, SignalType, ValueEntry } from "./data.ts";
 import { Painter } from "./explorer.ts";
 import type LitmusPlugin from "./main.ts";
 import { ColorModal, swatch } from "./modals.ts";
+import { findOrphans } from "./orphans.ts";
 import { previewValueChanges, valuesEqual } from "./preview.ts";
 import { rowStyle } from "./resolve.ts";
 
@@ -223,6 +224,24 @@ export class LitmusSettingTab extends PluginSettingTab {
           this.sample("Base color only", true, false),
           this.sample("Signal color only", false, true, () => this.plugin.settings.signal !== "none"),
         ],
+      },
+      {
+        name: "Orphaned paths",
+        desc: "Find stored choices whose files or folders were moved or deleted outside Obsidian.",
+        render: (setting) => {
+          const count = findOrphans(
+            this.plugin.settings,
+            (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+          ).length;
+          setting.setDesc(
+            count === 0
+              ? "No orphaned paths found."
+              : `${count} stored path${count === 1 ? "" : "s"} no longer exist in this vault.`,
+          );
+          setting.addButton((b) =>
+            b.setButtonText("Manage").onClick(() => this.plugin.manageOrphans(() => this.update())),
+          );
+        },
       },
       {
         name: "Export and import",

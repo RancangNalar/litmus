@@ -91,17 +91,17 @@ export class Surfaces {
   }
 
   private ensureBodyObserver(): void {
-    if (this.bodyObserver || typeof document === "undefined" || !document.body) return;
+    if (this.bodyObserver || typeof activeDocument === "undefined" || !activeDocument.body) return;
     // Observes direct children of body only: zero subtree overhead while idle.
     this.bodyObserver = new MutationObserver(() => this.syncModals());
-    this.bodyObserver.observe(document.body, { childList: true });
+    this.bodyObserver.observe(activeDocument.body, { childList: true });
     this.syncModals();
   }
 
   private syncModals(): void {
     const active = new Set<HTMLElement>();
     if (this.switcherEnabled()) {
-      document.querySelectorAll<HTMLElement>("body > .modal-container .prompt").forEach((prompt) => {
+      activeDocument.querySelectorAll<HTMLElement>("body > .modal-container .prompt").forEach((prompt) => {
         active.add(prompt);
         if (!this.modalWatches.has(prompt)) this.watchModal(prompt);
       });
