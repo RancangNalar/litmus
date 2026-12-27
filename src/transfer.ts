@@ -6,7 +6,7 @@ export const FORMAT = "litmus-settings";
 export const VERSION = 1;
 
 /** Keys that hold per-row choices, and therefore file and folder names. */
-const ROW_KEYS = ["base", "appearance"] as const;
+const ROW_KEYS = ["base", "appearance", "folderSignals"] as const;
 
 export function serializeSettings(settings: Settings, includeRows: boolean): string {
   const out: Partial<Settings> = { ...settings };
@@ -67,12 +67,14 @@ export function applyImport(current: Settings, data: Imported, mode: ImportMode)
     const start = defaultSettings();
     start.base = current.base;
     start.appearance = current.appearance;
+    start.folderSignals = current.folderSignals;
     return normalizeSettings(data, start);
   }
   const next = normalizeSettings(data, current);
   // Object spread defines own properties, so no key is special.
   if (isObject(data.base)) next.base = { ...current.base, ...next.base };
   if (isObject(data.appearance)) next.appearance = { ...current.appearance, ...next.appearance };
+  if (isObject(data.folderSignals)) next.folderSignals = { ...current.folderSignals, ...next.folderSignals };
   if (Array.isArray(data.values)) next.values = mergeValues(current.values, next.values);
   if (Array.isArray(data.tags)) next.tags = mergeValues(current.tags, next.tags);
   if (Array.isArray(data.palette)) next.palette = mergePalette(current.palette, next.palette);
@@ -131,6 +133,7 @@ export function summarizeImport(
     (key) =>
       key !== "base" &&
       key !== "appearance" &&
+      key !== "folderSignals" &&
       JSON.stringify(current[key]) !== JSON.stringify(next[key]),
   );
   const imported = [...rowMap(normalizeSettings(data)).keys()];

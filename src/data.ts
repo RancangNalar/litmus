@@ -96,6 +96,8 @@ export interface Settings {
   base: BaseChoices;
   palette: PaletteColor[];
   signal: SignalType;
+  fallbackSignal: SignalType;
+  folderSignals: Record<string, SignalType>;
   freshColor: Color;
   staleColor: Color;
   overdueColor: Color;
@@ -135,6 +137,8 @@ export function defaultSettings(): Settings {
     base: {},
     palette: [],
     signal: "modified",
+    fallbackSignal: "none",
+    folderSignals: {},
     freshColor: "green",
     staleColor: "#888888",
     overdueColor: "red",
@@ -241,6 +245,16 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   if (typeof data.colorSearch === "boolean") out.colorSearch = data.colorSearch;
   if (isSingleColor(data.singleColor)) out.singleColor = data.singleColor;
   if ((SIGNAL_TYPES as readonly unknown[]).includes(data.signal)) out.signal = data.signal as SignalType;
+  if ((SIGNAL_TYPES as readonly unknown[]).includes(data.fallbackSignal)) {
+    out.fallbackSignal = data.fallbackSignal as SignalType;
+  }
+  if (isObject(data.folderSignals)) {
+    out.folderSignals = Object.fromEntries(
+      Object.entries(data.folderSignals).filter(
+        (e): e is [string, SignalType] => (SIGNAL_TYPES as readonly unknown[]).includes(e[1]),
+      ),
+    );
+  }
   for (const key of ["freshColor", "staleColor", "overdueColor", "soonColor"] as const) {
     const v = data[key];
     if (isColor(v)) out[key] = v;

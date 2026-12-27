@@ -1,6 +1,6 @@
 // The one resolver behind both row drawing and "Why this color?". Pure: no `obsidian` import.
-import { OFF, TINT_MIN, isColor, isFill, isStoredColor, isStrength, resolveColorToken, trimBadge } from "./data.ts";
-import type { BaseChoices, Color, Fill, PaletteColor, Settings, Strength } from "./data.ts";
+import { OFF, SIGNAL_TYPES, TINT_MIN, isColor, isFill, isStoredColor, isStrength, resolveColorToken, trimBadge } from "./data.ts";
+import type { BaseChoices, Color, Fill, PaletteColor, Settings, SignalType, Strength } from "./data.ts";
 import { pickIcon } from "./icons.ts";
 
 export interface FileFacts {
@@ -44,6 +44,8 @@ export interface SignalResult {
   /** The matching value entry's icon, or "". */
   icon: string;
   reason: SignalReason;
+  signalSource?: Sourced<SignalType>;
+  usedFallback?: boolean;
 }
 
 export type Sourced<T> =
@@ -198,9 +200,18 @@ export function collectTags(frontmatter?: Record<string, unknown>, inlineTags?: 
   return [...out];
 }
 
-export function resolveSignal(row: Row, settings: Settings, now: number): SignalResult {
+/** Resolves which signal type applies to a path: nearest folder override wins over vault default. */
+export function resolveSignalSource(path: string, settings: Settings): Sourced<SignalType> {
+  return nearest<SignalType>(
+    path,
+    (at) => own(settings.folderSignals, at),
+    (v): v is SignalType => (SIGNAL_TYPES as readonly unknown[]).includes(v),
+    settings.signal,
+  );
+}
+
+function evaluateSingleSignal(signal: SignalType, row: Row, settings: Settings, now: number): SignalResult {
   const nothing = (reason: SignalReason): SignalResult => ({ paint: null, badge: "", icon: "", reason });
-  const { signal } = settings;
   if (signal === "none") return nothing({ type: "none" });
   if (!row.file) return nothing({ type: "folder" });
 
@@ -264,6 +275,21 @@ export function resolveSignal(row: Row, settings: Settings, now: number): Signal
   };
 }
 
+export function resolveSignal(row: Row, settings: Settings, now: number): SignalResult {
+  const source = resolveSignalSource(row.path, settings);
+  const primary = evaluateSingleSignal(source.value, row, settings, now);
+  if (primary.paint !== null || primary.badge !== "" || primary.icon !== "") {
+    return source.source === "default" ? primary : { ...primary, signalSource: source };
+  }
+  if (row.file && settings.fallbackSignal !== "none" && settings.fallbackSignal !== source.value) {
+    const fallback = evaluateSingleSignal(settings.fallbackSignal, row, settings, now);
+    if (fallback.paint !== null || fallback.badge !== "" || fallback.icon !== "") {
+      return { ...fallback, signalSource: source, usedFallback: true };
+    }
+  }
+  return source.source === "default" ? primary : { ...primary, signalSource: source };
+}
+
 export function resolveRow(row: Row, settings: Settings, now: number) {
   return {
     base: resolveBase(row.path, settings.base, settings.palette),
@@ -272,15 +298,19 @@ export function resolveRow(row: Row, settings: Settings, now: number) {
   };
 }
 
-/** A CSS color built only from validated colors, or null. */
-export function cssColor(paint: Paint | null): string | null {
-  if (!paint || !isColor(paint.color)) return null;
+/** A CSS color built only from validated colors (or resolved named palette refs), or null. */
+export function cssColor(paint: Paint | null, palette: readonly PaletteColor[] = []): string | null {
+  if (!paint) return null;
+  const from = resolveColorToken(paint.color, palette);
+  if (!from) return null;
   const css = (c: Color) => (c.startsWith("#") ? c : `var(--color-${c})`);
-  if (!("to" in paint) || !isColor(paint.to)) return css(paint.color);
+  if (!("to" in paint)) return css(from);
+  const to = resolveColorToken(paint.to, palette);
+  if (!to) return css(from);
   const share = Math.round(Math.min(1, Math.max(0, paint.mix)) * 100);
-  if (share === 0) return css(paint.color);
-  if (share === 100) return css(paint.to);
-  return `color-mix(in srgb, ${css(paint.color)} ${100 - share}%, ${css(paint.to)})`;
+  if (share === 0) return css(from);
+  if (share === 100) return css(to);
+  return `color-mix(in srgb, ${css(from)} ${100 - share}%, ${css(to)})`;
 }
 
 export interface RowStyle {
@@ -330,9 +360,9 @@ export function rowStyle(
   knownIcon: (id: string) => boolean = () => true,
 ): RowStyle | null {
   const { base, signal, appearance } = resolveRow(row, settings, now);
-  const own = cssColor(base.color ? { color: base.color } : null);
+  const own = cssColor(base.color ? { color: base.color } : null, settings.palette);
   let left = own;
-  let right = cssColor(signal.paint);
+  let right = cssColor(signal.paint, settings.palette);
   // Solid: the one color fills both ends, so drawing needs no special case.
   if (settings.singleColor === "solid") {
     left ??= right;

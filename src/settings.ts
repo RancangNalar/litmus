@@ -11,7 +11,7 @@ import {
 import type { Color, PaletteColor, Settings, SignalType, ValueEntry } from "./data.ts";
 import { Painter } from "./explorer.ts";
 import type LitmusPlugin from "./main.ts";
-import { ColorModal, swatch } from "./modals.ts";
+import { ColorModal, SIGNAL_LABELS, swatch } from "./modals.ts";
 import { findOrphans } from "./orphans.ts";
 import { previewValueChanges, valuesEqual } from "./preview.ts";
 import { rowStyle } from "./resolve.ts";
@@ -104,7 +104,14 @@ export class LitmusSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem<Key>[] {
-    const signal = (...types: SignalType[]) => () => types.includes(this.plugin.settings.signal);
+    const signal = (...types: SignalType[]) => () => {
+      const active = [
+        this.plugin.settings.signal,
+        this.plugin.settings.fallbackSignal,
+        ...Object.values(this.plugin.settings.folderSignals),
+      ];
+      return active.some((t) => types.includes(t));
+    };
     const byAge = signal("modified", "created");
     const byDate = signal("date");
     const byValue = signal("value");
@@ -115,6 +122,12 @@ export class LitmusSettingTab extends PluginSettingTab {
         desc: "Drives the right end of each file row.",
         control: { type: "dropdown", key: "signal", options: SIGNAL_NAMES },
       },
+      {
+        name: "Fallback signal",
+        desc: "Used when the main signal produces no color for a note.",
+        control: { type: "dropdown", key: "fallbackSignal", options: SIGNAL_NAMES },
+      },
+      this.folderSignalsList(),
       this.color("Fresh color", "freshColor", byAge),
       this.color("Stale color", "staleColor", byAge),
       this.days("Days until stale", "ageDays", 1, byAge),
@@ -382,6 +395,30 @@ export class LitmusSettingTab extends PluginSettingTab {
         step: 1,
         validate: (n) => (Number.isInteger(n) && n >= min ? undefined : `Use a whole number, ${min} or more.`),
       },
+    };
+  }
+
+  private folderSignalsList(): SettingDefinitionItem<Key> {
+    const overrides = this.plugin.settings.folderSignals;
+    const entries = Object.entries(overrides).sort(([a], [b]) => a.localeCompare(b));
+    return {
+      type: "group",
+      heading: "Folder signal overrides",
+      visible: () => entries.length > 0,
+      items: entries.map(([path, sig]) => ({
+        name: path,
+        desc: SIGNAL_LABELS[sig],
+        render: (setting) => {
+          setting.addButton((b) =>
+            b.setButtonText("Remove").onClick(() => {
+              const next = new Map(Object.entries(this.plugin.settings.folderSignals));
+              next.delete(path);
+              this.plugin.settings.folderSignals = Object.fromEntries(next);
+              void this.save().then(() => this.update());
+            }),
+          );
+        },
+      })),
     };
   }
 

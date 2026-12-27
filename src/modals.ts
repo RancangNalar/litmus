@@ -4,6 +4,7 @@ import {
   FILLS,
   FILL_NAMES,
   PALETTE_PREFIX,
+  SIGNAL_TYPES,
   STRENGTHS,
   STRENGTH_NAMES,
   THEME_COLORS,
@@ -12,7 +13,7 @@ import {
   isFill,
   isStrength,
 } from "./data.ts";
-import type { Appearance, Color, PaletteColor, Settings } from "./data.ts";
+import type { Appearance, Color, PaletteColor, Settings, SignalType } from "./data.ts";
 import type { AppearancePatch } from "./paths.ts";
 import { cssColor, describeSingle, resolveRow } from "./resolve.ts";
 import type { BaseResult, Paint, Row, SignalReason, Sourced } from "./resolve.ts";
@@ -23,6 +24,60 @@ export function swatch(parent: HTMLElement, paint: Paint | null): HTMLElement {
   const color = cssColor(paint);
   if (color) el.style.setProperty("--litmus-swatch", color);
   return el;
+}
+
+export const SIGNAL_LABELS: Record<SignalType, string> = {
+  none: "None",
+  modified: "Last modified",
+  created: "Created",
+  date: "Date property",
+  value: "Value property",
+  tag: "Tag",
+};
+
+export class FolderSignalModal extends Modal {
+  private heading: string;
+  private current: SignalType | undefined;
+  private onSave: (signal: SignalType | null) => void;
+
+  constructor(
+    app: App,
+    heading: string,
+    current: SignalType | undefined,
+    onSave: (signal: SignalType | null) => void,
+  ) {
+    super(app);
+    this.heading = heading;
+    this.current = current;
+    this.onSave = onSave;
+  }
+
+  onOpen() {
+    this.setTitle(this.heading);
+    let chosen: string = this.current ?? "default";
+    new Setting(this.contentEl)
+      .setName("Folder signal")
+      .setDesc("Overrides the vault signal for files inside this folder.")
+      .addDropdown((d) => {
+        d.addOption("default", "Default (vault signal)");
+        for (const s of SIGNAL_TYPES) d.addOption(s, SIGNAL_LABELS[s]);
+        d.setValue(chosen);
+        d.onChange((v) => (chosen = v));
+      });
+    new Setting(this.contentEl).addButton((b) =>
+      b
+        .setButtonText("Save")
+        .setCta()
+        .onClick(() => {
+          this.close();
+          this.onSave(chosen === "default" ? null : (chosen as SignalType));
+        }),
+    );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
 }
 
 export class ColorModal extends Modal {
@@ -48,7 +103,7 @@ export class ColorModal extends Modal {
   onOpen() {
     this.setTitle(this.heading);
     if (this.palette.length > 0) {
-      this.contentEl.createEl("div", { text: "Named palette", cls: "setting-item-name" });
+      this.contentEl.createDiv({ text: "Named palette", cls: "setting-item-name" });
       const named = this.contentEl.createDiv({ cls: "litmus-colors" });
       for (const entry of this.palette) {
         const ref = `${PALETTE_PREFIX}${entry.id}`;
@@ -248,7 +303,11 @@ export class WhyModal extends Modal {
     this.contentEl.createEl("p", { text: this.row.path, cls: "litmus-why-path" });
     const { base, signal, appearance } = resolveRow(this.row, this.settings, Date.now());
     this.line("Left (base)", base.color ? { color: base.color } : null, describeBase(base, this.settings.palette));
-    this.line("Right (signal)", signal.paint, describeSignal(signal.reason));
+    let signalText = describeSignal(signal.reason);
+    if (signal.signalSource?.source === "own") signalText += ` (folder override on this row).`;
+    else if (signal.signalSource?.source === "inherited") signalText += ` (from "${signal.signalSource.from}").`;
+    if (signal.usedFallback) signalText += " [fallback signal]";
+    this.line("Right (signal)", signal.paint, signalText);
     const { fill, strength } = appearance;
     const single = describeSingle(base, signal, fill.value, this.settings);
     if (single) this.line("Single color", null, single);

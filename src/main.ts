@@ -4,7 +4,7 @@ import { Bookmarks } from "./bookmarks-view.ts";
 import { OFF, normalizeSettings } from "./data.ts";
 import type { BaseChoice, Settings } from "./data.ts";
 import { Explorer } from "./explorer.ts";
-import { AppearanceModal, ColorModal, WhyModal } from "./modals.ts";
+import { AppearanceModal, ColorModal, FolderSignalModal, WhyModal } from "./modals.ts";
 import { OrphansModal } from "./orphans-modal.ts";
 import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "./paths.ts";
 import { rowStyle } from "./resolve.ts";
@@ -209,17 +209,17 @@ export default class LitmusPlugin extends Plugin {
    * Saves only when a record really changed. Always redraws, since inheritance may differ.
    */
   private followVault(target: TAbstractFile, from: string, to: string | null) {
-    const { base, appearance } = this.settings;
+    const { base, appearance, folderSignals } = this.settings;
     let changed: boolean;
     if (target instanceof TFile) {
       // Both records must be visited, hence no `||` between the calls.
-      const moved = [moveFile(base, from, to), moveFile(appearance, from, to)];
+      const moved = [moveFile(base, from, to), moveFile(appearance, from, to), moveFile(folderSignals, from, to)];
       changed = moved.includes(true);
     } else {
       const move = <T>(choices: Record<string, T>) =>
         to === null ? deleteChoices(choices, from) : renameChoices(choices, from, to);
-      const next = { base: move(base), appearance: move(appearance) };
-      changed = next.base !== base || next.appearance !== appearance;
+      const next = { base: move(base), appearance: move(appearance), folderSignals: move(folderSignals) };
+      changed = next.base !== base || next.appearance !== appearance || next.folderSignals !== folderSignals;
       Object.assign(this.settings, next);
     }
     this.explorer.refreshAll();
@@ -257,6 +257,19 @@ export default class LitmusPlugin extends Plugin {
     }).open();
   }
 
+  private pickFolderSignal(folder: TFolder) {
+    const current = Object.prototype.hasOwnProperty.call(this.settings.folderSignals, folder.path)
+      ? this.settings.folderSignals[folder.path]
+      : undefined;
+    new FolderSignalModal(this.app, `Signal for ${folder.name}`, current, (sig) => {
+      const next = new Map(Object.entries(this.settings.folderSignals));
+      if (sig === null) next.delete(folder.path);
+      else next.set(folder.path, sig);
+      this.settings.folderSignals = Object.fromEntries(next);
+      void this.saveSettings();
+    }).open();
+  }
+
   private why(file: TAbstractFile) {
     new WhyModal(this.app, this.row(file), this.settings).open();
   }
@@ -290,6 +303,10 @@ export default class LitmusPlugin extends Plugin {
       item("Turn base color off", "ban", () => this.applyChoice(files, OFF));
       item("Reset base color", "rotate-ccw", () => this.applyChoice(files, null));
       item("Appearance", "paintbrush", () => this.pickAppearance(files));
+      if (files.length === 1 && files[0] instanceof TFolder) {
+        const folder = files[0];
+        item("Folder signal", "activity", () => this.pickFolderSignal(folder));
+      }
       if (files.length === 1) item("Why this color?", "help-circle", () => this.why(files[0]));
     };
     const add = (menu: Menu, selected: TAbstractFile[]) => {

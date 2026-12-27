@@ -81,6 +81,7 @@ export class OrphansModal extends Modal {
       if (entry.appearance.strength) ov.push(`strength: ${entry.appearance.strength}`);
       if (ov.length) parts.push(ov.join(", "));
     }
+    if (entry.hasFolderSignal && entry.folderSignal) parts.push(`signal: ${entry.folderSignal}`);
     const row = new Setting(this.contentEl).setName(entry.path).setDesc(parts.join(" | "));
     if (entry.base && entry.base !== "off") {
       const resolved = resolveColorToken(entry.base, this.getSettings().palette);
