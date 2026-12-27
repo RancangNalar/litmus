@@ -1,9 +1,9 @@
 {
   "id": "litmus",
   "name": "Litmus",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minAppVersion": "1.13.0",
-  "description": "Color File Explorer rows with a gradient: your base color on the left, a live property signal on the right.",
+  "description": "Color File Explorer rows, tabs, bookmarks, Search and Quick Switcher with a gradient: base color on the left, live signal on the right.",
   "author": "Rancang Nalar Digital",
   "isDesktopOnly": false
 }
