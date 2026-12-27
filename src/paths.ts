@@ -73,3 +73,12 @@ export function setAppearance(
   }
   return Object.fromEntries(out);
 }
+
+/** Parses a negative inline pixel margin (e.g. "-17px") into a positive indent offset. */
+export function indentOffset(marginInlineStart: string, marginLeft = ""): number {
+  const raw = (marginInlineStart || marginLeft || "").trim();
+  const match = /^-(\d+(?:\.\d+)?)px$/i.exec(raw);
+  if (!match) return 0;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}

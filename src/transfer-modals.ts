@@ -24,6 +24,7 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   strength: "default strength",
   autoIcons: "automatic icons",
   colorBookmarks: "color Bookmarks pane",
+  indentBand: "indent color band",
   singleColor: "single color rows",
   tint: "tint strength",
 };

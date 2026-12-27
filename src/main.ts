@@ -36,7 +36,7 @@ export default class LitmusPlugin extends Plugin {
         ? rowStyle(this.row(file), this.settings, Date.now(), (id) => this.knownIcon(id))
         : null;
     };
-    this.explorer = new Explorer(this.app, styleFor);
+    this.explorer = new Explorer(this.app, styleFor, () => this.settings.indentBand);
     this.bookmarks = new Bookmarks(this.app, () => this.settings.colorBookmarks, styleFor);
     this.addSettingTab(new LitmusSettingTab(this.app, this));
     this.addCommands();

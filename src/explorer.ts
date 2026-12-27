@@ -3,6 +3,7 @@ import { setIcon } from "obsidian";
 import type { App } from "obsidian";
 import { BLACK, over, readable, readablePair, rgb, textOn } from "./contrast.ts";
 import type { Rgba } from "./contrast.ts";
+import { indentOffset } from "./paths.ts";
 import type { RowStyle } from "./resolve.ts";
 
 const ROWS = ".nav-file-title[data-path], .nav-folder-title[data-path]";
@@ -181,13 +182,15 @@ interface Watch {
 export class Explorer {
   private app: App;
   private styleFor: (path: string) => RowStyle | null;
+  private isIndented: () => boolean;
   private watches = new Map<HTMLElement, Watch>();
   /** Every row carrying our styles, including ones Obsidian has unmounted. */
   private painted = new Set<HTMLElement>();
 
-  constructor(app: App, styleFor: (path: string) => RowStyle | null) {
+  constructor(app: App, styleFor: (path: string) => RowStyle | null, isIndented: () => boolean = () => true) {
     this.app = app;
     this.styleFor = styleFor;
+    this.isIndented = isIndented;
   }
 
   /** Watches explorers that appeared, forgets ones that closed, and redraws. */
@@ -277,7 +280,11 @@ export class Explorer {
       const style = this.styleFor(path);
       // Leave rows we never touched alone.
       if (!style && !this.painted.has(row)) return;
-      painter.paint(row, style);
+      const indent =
+        style && this.isIndented()
+          ? indentOffset(row.style.marginInlineStart, row.style.marginLeft)
+          : null;
+      painter.paint(row, style, { indent });
       if (style) this.painted.add(row);
       else this.painted.delete(row);
     });

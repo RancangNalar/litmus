@@ -144,6 +144,11 @@ export class LitmusSettingTab extends PluginSettingTab {
             desc: "Color bookmarked files and folders to match the File Explorer.",
             control: { type: "toggle", key: "colorBookmarks" },
           },
+          {
+            name: "Indent color band",
+            desc: "Start row colors at each item's tree level instead of the left edge.",
+            control: { type: "toggle", key: "indentBand" },
+          },
         ],
       },
       {

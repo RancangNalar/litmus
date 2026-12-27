@@ -4,7 +4,7 @@ import { BLACK, READABLE, WHITE, contrast, over, readable, readablePair, textOn 
 import { OFF, defaultSettings, normalizeSettings } from "../src/data.ts";
 import type { Settings } from "../src/data.ts";
 import { nameIcon, pickIcon } from "../src/icons.ts";
-import { deleteChoices, renameChoices, setAppearance, setBase } from "../src/paths.ts";
+import { deleteChoices, indentOffset, renameChoices, setAppearance, setBase } from "../src/paths.ts";
 import { resolveAppearance, rowStyle } from "../src/resolve.ts";
 
 const settings = (over: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), ...over });
@@ -68,6 +68,18 @@ describe("appearance", () => {
   test("invalid overrides are dropped", () => {
     const s = normalizeSettings({ appearance: { a: { fill: "x", strength: "bold" }, b: 1, c: {} } });
     assert.deepEqual(s.appearance, { a: { strength: "bold" } });
+  });
+  test("indentOffset parses negative pixel margins and indentBand defaults on", () => {
+    assert.equal(indentOffset("-17px"), 17);
+    assert.equal(indentOffset("-34.5px"), 34.5);
+    assert.equal(indentOffset("0px"), 0);
+    assert.equal(indentOffset("12px"), 0);
+    assert.equal(indentOffset(""), 0);
+    assert.equal(indentOffset("", "-24px"), 24);
+    assert.equal(indentOffset("-1em"), 0);
+    assert.equal(defaultSettings().indentBand, true);
+    assert.equal(normalizeSettings({ indentBand: false }).indentBand, false);
+    assert.equal(normalizeSettings({ indentBand: "nope" }).indentBand, true);
   });
 });
 
