@@ -149,6 +149,11 @@ export class LitmusSettingTab extends PluginSettingTab {
             desc: "Start row colors at each item's tree level instead of the left edge.",
             control: { type: "toggle", key: "indentBand" },
           },
+          {
+            name: "Color open tabs",
+            desc: "Color open file tab headers to match the File Explorer.",
+            control: { type: "toggle", key: "colorTabs" },
+          },
         ],
       },
       {
