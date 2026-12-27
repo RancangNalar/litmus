@@ -20,6 +20,8 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   dateProperty: "date property",
   valueProperty: "value property",
   values: "value list",
+  tags: "tag list",
+  tagMatchNested: "match nested tags",
   fill: "default fill",
   strength: "default strength",
   autoIcons: "automatic icons",

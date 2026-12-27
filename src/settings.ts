@@ -21,6 +21,7 @@ const SIGNAL_NAMES: Record<SignalType, string> = {
   created: "Created",
   date: "Date property",
   value: "Value property",
+  tag: "Tag",
 };
 
 const DAY = 86_400_000;
@@ -36,6 +37,7 @@ export class LitmusSettingTab extends PluginSettingTab {
   private nextId = 1;
   private draftValueProperty: string | null = null;
   private draftValues: ValueEntry[] | null = null;
+  private draftTags: ValueEntry[] | null = null;
   private previewEl: HTMLElement | null = null;
 
   constructor(app: App, plugin: LitmusPlugin) {
@@ -49,29 +51,40 @@ export class LitmusSettingTab extends PluginSettingTab {
     super.hide();
   }
 
-  private ensureDraft(): { valueProperty: string; values: ValueEntry[] } {
+  private ensureDraft(): { valueProperty: string; values: ValueEntry[]; tags: ValueEntry[] } {
     if (this.draftValueProperty === null) {
       this.draftValueProperty = this.plugin.settings.valueProperty;
     }
     if (this.draftValues === null) {
       this.draftValues = this.plugin.settings.values.map((e) => ({ ...e }));
     }
-    return { valueProperty: this.draftValueProperty, values: this.draftValues };
+    if (this.draftTags === null) {
+      this.draftTags = this.plugin.settings.tags.map((e) => ({ ...e }));
+    }
+    return { valueProperty: this.draftValueProperty, values: this.draftValues, tags: this.draftTags };
   }
 
   private resetDraft(): void {
     this.draftValueProperty = null;
     this.draftValues = null;
+    this.draftTags = null;
   }
 
   private isDraftDirty(): boolean {
-    if (this.draftValueProperty === null && this.draftValues === null) return false;
-    return !valuesEqual(
+    if (this.draftValueProperty === null && this.draftValues === null && this.draftTags === null) return false;
+    const valuesDirty = !valuesEqual(
       this.plugin.settings.valueProperty,
       this.plugin.settings.values,
       this.draftValueProperty ?? this.plugin.settings.valueProperty,
       this.draftValues ?? this.plugin.settings.values,
     );
+    const tagsDirty = !valuesEqual(
+      "",
+      this.plugin.settings.tags,
+      "",
+      this.draftTags ?? this.plugin.settings.tags,
+    );
+    return valuesDirty || tagsDirty;
   }
 
   private draftSettings(): Settings {
@@ -80,6 +93,7 @@ export class LitmusSettingTab extends PluginSettingTab {
       ...this.plugin.settings,
       valueProperty: this.draftValueProperty ?? this.plugin.settings.valueProperty,
       values: this.draftValues ?? this.plugin.settings.values,
+      tags: this.draftTags ?? this.plugin.settings.tags,
     };
   }
 
@@ -93,6 +107,7 @@ export class LitmusSettingTab extends PluginSettingTab {
     const byAge = signal("modified", "created");
     const byDate = signal("date");
     const byValue = signal("value");
+    const byTag = signal("tag");
     return [
       {
         name: "Signal",
@@ -114,6 +129,14 @@ export class LitmusSettingTab extends PluginSettingTab {
       },
       this.valueList(byValue),
       this.valuePreview(byValue),
+      {
+        name: "Match nested tags",
+        desc: "A rule for #status also matches #status/blocked.",
+        visible: byTag,
+        control: { type: "toggle", key: "tagMatchNested" },
+      },
+      this.entryList("Tags", "No tags yet.", "Add tag", "tags", byTag),
+      this.valuePreview(byTag),
       {
         type: "group",
         heading: "Appearance",
@@ -240,7 +263,8 @@ export class LitmusSettingTab extends PluginSettingTab {
       [settings.dateProperty.trim()]: "2000-01-01",
       [settings.valueProperty.trim()]: settings.values[0]?.value,
     };
-    const row = { path: "sample.md", file: { ctime: time, mtime: time, frontmatter } };
+    const tags = settings.tags[0]?.value ? [settings.tags[0].value] : [];
+    const row = { path: "sample.md", file: { ctime: time, mtime: time, frontmatter, tags } };
     const painter = new Painter(this.containerEl);
     for (const { el, base, signal } of this.samples) {
       const preview = {
@@ -306,33 +330,43 @@ export class LitmusSettingTab extends PluginSettingTab {
   }
 
   private valueList(visible: () => boolean): SettingDefinitionItem<Key> {
-    const { values } = this.ensureDraft();
+    return this.entryList("Values", "No values yet.", "Add value", "values", visible);
+  }
+
+  private entryList(
+    heading: string,
+    emptyState: string,
+    addLabel: string,
+    draftKey: "values" | "tags",
+    visible: () => boolean,
+  ): SettingDefinitionItem<Key> {
+    const entries = this.ensureDraft()[draftKey];
     return {
       type: "list",
-      heading: "Values",
+      heading,
       visible,
-      emptyState: "No values yet.",
+      emptyState,
       addItem: {
-        name: "Add value",
+        name: addLabel,
         action: () => {
-          values.push({ value: "", color: "blue", badge: "", icon: "" });
+          entries.push({ value: "", color: "blue", badge: "", icon: "" });
           this.drawPreview();
           this.drawSamples();
           this.update();
         },
       },
       onReorder: (from, to) => {
-        values.splice(to, 0, ...values.splice(from, 1));
+        entries.splice(to, 0, ...entries.splice(from, 1));
         this.drawPreview();
         this.drawSamples();
       },
       onDelete: (index) => {
-        values.splice(index, 1);
+        entries.splice(index, 1);
         this.drawPreview();
         this.drawSamples();
         this.update();
       },
-      items: values.map((entry) => this.valueRow(entry)),
+      items: entries.map((entry) => this.valueRow(entry)),
     };
   }
 
@@ -395,6 +429,12 @@ export class LitmusSettingTab extends PluginSettingTab {
             this.plugin.settings.valueProperty = draft.valueProperty.trim();
             this.plugin.settings.values = draft.values.map((e) => ({
               value: e.value,
+              color: e.color,
+              badge: trimBadge(e.badge),
+              icon: e.icon.trim(),
+            }));
+            this.plugin.settings.tags = draft.tags.map((e) => ({
+              value: e.value.trim().replace(/^#+/, ""),
               color: e.color,
               badge: trimBadge(e.badge),
               icon: e.icon.trim(),

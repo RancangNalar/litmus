@@ -9,7 +9,7 @@ export type BaseChoice = Color;
 export type BaseChoices = Record<string, BaseChoice>;
 export const OFF = "off";
 
-export const SIGNAL_TYPES = ["none", "modified", "created", "date", "value"] as const;
+export const SIGNAL_TYPES = ["none", "modified", "created", "date", "value", "tag"] as const;
 export type SignalType = (typeof SIGNAL_TYPES)[number];
 
 export const FILLS = ["background", "top", "bottom", "text"] as const;
@@ -67,6 +67,8 @@ export interface Settings {
   dateProperty: string;
   valueProperty: string;
   values: ValueEntry[];
+  tags: ValueEntry[];
+  tagMatchNested: boolean;
   appearance: AppearanceOverrides;
   fill: Fill;
   strength: Strength;
@@ -100,6 +102,12 @@ export function defaultSettings(): Settings {
       { value: "in-progress", color: "yellow", badge: "", icon: "" },
       { value: "done", color: "green", badge: "", icon: "" },
     ],
+    tags: [
+      { value: "blocked", color: "red", badge: "!", icon: "" },
+      { value: "review", color: "purple", badge: "", icon: "" },
+      { value: "done", color: "green", badge: "", icon: "" },
+    ],
+    tagMatchNested: true,
     appearance: {},
     fill: "background",
     strength: "soft",
@@ -173,8 +181,17 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   out.soonDays = num(data.soonDays, 0, 36500, out.soonDays);
   out.tint = num(data.tint, TINT_MIN, TINT_MAX, out.tint);
 
+  if (typeof data.tagMatchNested === "boolean") out.tagMatchNested = data.tagMatchNested;
   if (Array.isArray(data.values)) {
     out.values = data.values.filter(isObject).map((e) => ({
+      value: typeof e.value === "string" ? e.value : "",
+      color: isColor(e.color) ? e.color : "blue",
+      badge: typeof e.badge === "string" ? trimBadge(e.badge) : "",
+      icon: typeof e.icon === "string" ? e.icon.trim() : "",
+    }));
+  }
+  if (Array.isArray(data.tags)) {
+    out.tags = data.tags.filter(isObject).map((e) => ({
       value: typeof e.value === "string" ? e.value : "",
       color: isColor(e.color) ? e.color : "blue",
       badge: typeof e.badge === "string" ? trimBadge(e.badge) : "",

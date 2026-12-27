@@ -117,6 +117,14 @@ function describeSignal(reason: SignalReason): string {
       }
       return `${name} matches "${reason.value}".`;
     }
+    case "tag": {
+      if (!("tag" in reason)) {
+        return reason.state === "missing"
+          ? "No color: this note has no tags."
+          : "No color: no tag matches the tag list.";
+      }
+      return `Matches tag "#${reason.tag}".`;
+    }
   }
 }
 

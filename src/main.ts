@@ -140,8 +140,10 @@ export default class LitmusPlugin extends Plugin {
 
   row(file: TAbstractFile): Row {
     if (!(file instanceof TFile)) return { path: file.path };
-    const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    return { path: file.path, file: { ctime: file.stat.ctime, mtime: file.stat.mtime, frontmatter } };
+    const cache = this.app.metadataCache.getFileCache(file);
+    const frontmatter = cache?.frontmatter;
+    const tags = cache?.tags?.map((t) => t.tag);
+    return { path: file.path, file: { ctime: file.stat.ctime, mtime: file.stat.mtime, frontmatter, tags } };
   }
 
   exportSettings() {

@@ -8,6 +8,8 @@ export interface FileFacts {
   ctime: number;
   mtime: number;
   frontmatter?: Record<string, unknown>;
+  /** Normalized or raw tags from frontmatter and inline body. */
+  tags?: string[];
 }
 
 export interface Row {
@@ -32,7 +34,9 @@ export type SignalReason =
   | { type: "date"; property: string; state: "missing" | "invalid" }
   | { type: "date"; property: string; state: "overdue" | "soon" | "later"; date: string; daysUntil: number }
   | { type: "value"; property: string; state: "missing" | "nomatch" }
-  | { type: "value"; property: string; state: "match"; value: string };
+  | { type: "value"; property: string; state: "match"; value: string }
+  | { type: "tag"; state: "missing" | "nomatch" }
+  | { type: "tag"; state: "match"; tag: string };
 
 export interface SignalResult {
   paint: Paint | null;
@@ -135,6 +139,38 @@ const clean = (item: unknown): string =>
     ? String(item).trim().toLowerCase()
     : "";
 
+const cleanTag = (item: unknown): string => {
+  if (typeof item !== "string") return "";
+  return item.trim().replace(/^#+/, "").toLowerCase();
+};
+
+/** Collects deduplicated lowercase tags (without leading `#`) from frontmatter and inline tags. */
+export function collectTags(frontmatter?: Record<string, unknown>, inlineTags?: readonly string[]): string[] {
+  const out = new Set<string>();
+  const addRaw = (raw: unknown) => {
+    if (Array.isArray(raw)) {
+      for (const item of raw) addRaw(item);
+      return;
+    }
+    if (typeof raw !== "string") return;
+    for (const part of raw.split(/[,\s]+/)) {
+      const normalized = cleanTag(part);
+      if (normalized) out.add(normalized);
+    }
+  };
+  if (frontmatter) {
+    addRaw(property(frontmatter, "tags"));
+    addRaw(property(frontmatter, "tag"));
+  }
+  if (inlineTags) {
+    for (const tag of inlineTags) {
+      const normalized = cleanTag(tag);
+      if (normalized) out.add(normalized);
+    }
+  }
+  return [...out];
+}
+
 export function resolveSignal(row: Row, settings: Settings, now: number): SignalResult {
   const nothing = (reason: SignalReason): SignalResult => ({ paint: null, badge: "", icon: "", reason });
   const { signal } = settings;
@@ -167,6 +203,23 @@ export function resolveSignal(row: Row, settings: Settings, now: number): Signal
     if (state === "later") return nothing(reason);
     const color = state === "overdue" ? settings.overdueColor : settings.soonColor;
     return { paint: { color }, badge: "", icon: "", reason };
+  }
+
+  if (signal === "tag") {
+    const noteTags = collectTags(row.file.frontmatter, row.file.tags);
+    if (noteTags.length === 0) return nothing({ type: "tag", state: "missing" });
+    const entry = settings.tags.find((e) => {
+      const target = cleanTag(e.value);
+      if (!target) return false;
+      return noteTags.some((t) => t === target || (settings.tagMatchNested && t.startsWith(target + "/")));
+    });
+    if (!entry) return nothing({ type: "tag", state: "nomatch" });
+    return {
+      paint: { color: entry.color },
+      badge: trimBadge(entry.badge),
+      icon: entry.icon,
+      reason: { type: "tag", state: "match", tag: cleanTag(entry.value) },
+    };
   }
 
   const name = settings.valueProperty;
