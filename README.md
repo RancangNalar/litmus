@@ -55,9 +55,11 @@ Use a background, a top or bottom stripe, or just the text, each soft or bold. S
 
 Litmus carries the same colors (all individually toggleable in Settings) to:
 
-- **Open tabs:** painted as rounded inner pills so Obsidian's tab ears stay intact, with inline badges.
+- **Open tabs:** colored edge-to-edge while preserving Obsidian's curved active-tab ears, with inline badges.
 - **Bookmarks:** colored by matching bookmarked files and folders by tree position, failing safely if the pane layout changes.
-- **Quick Switcher and Search:** file suggestions and search headings match the File Explorer while non-file modals (such as the Command Palette) stay untouched.
+- **Quick Switcher and Search:** file suggestions and search headings match the File Explorer (including duplicate note names across folders) while non-file modals (such as the Command Palette) stay untouched.
+
+![Litmus coloring Search results, open tabs, and File Explorer rows in Obsidian 1.16.2.](docs/images/store/03-surfaces.png)
 
 ## Add icons if you like
 
@@ -66,6 +68,8 @@ Icons are optional and off by default. Litmus picks one from the matching value/
 ## Ask why and take action
 
 **Why this color?** explains the source of both colors, folder overrides, fallback signals, matching auto-base rules, and roll-ups. Inline quick action buttons let you change the base color, turn it off, reset, change appearance, change folder signal, or jump to Settings directly from the dialog.
+
+![Actionable Why this color dialog in Obsidian 1.16.2.](docs/images/why.png)
 
 ## Safe, portable, and light
 
