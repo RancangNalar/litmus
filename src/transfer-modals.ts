@@ -24,6 +24,8 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   tagMatchNested: "match nested tags",
   fill: "default fill",
   strength: "default strength",
+  folderFill: "folder fill",
+  folderStrength: "folder strength",
   autoIcons: "automatic icons",
   colorBookmarks: "color Bookmarks pane",
   indentBand: "indent color band",

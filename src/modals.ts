@@ -195,6 +195,8 @@ function describeSetting<T>(setting: Sourced<T>, name: string): string {
       return `${name}, chosen on this row.`;
     case "inherited":
       return `${name}, inherited from "${setting.from}".`;
+    case "folder-default":
+      return `${name}, the folder default.`;
     case "default":
       return `${name}, the vault default.`;
   }

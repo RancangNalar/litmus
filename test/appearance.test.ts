@@ -95,6 +95,28 @@ describe("appearance", () => {
     assert.equal(rowStyle({ path: "Studio/Note.md", file: { ctime: 0, mtime: 0 } }, s, 0)?.railColor, null);
     assert.equal(rowStyle({ path: "Studio/Note.md", file: { ctime: 0, mtime: 0 } }, s, 0)?.tint, 20);
   });
+  test("separate folder and file appearance defaults", () => {
+    const s = settings({
+      fill: "background",
+      strength: "soft",
+      folderFill: "bottom",
+      folderStrength: "bold",
+      appearance: { "Work/Sub": { fill: "top" } },
+    });
+    assert.deepEqual(resolveAppearance("Studio", s, true), {
+      fill: { value: "bottom", source: "folder-default" },
+      strength: { value: "bold", source: "folder-default" },
+    });
+    assert.deepEqual(resolveAppearance("Studio/Note.md", s, false), {
+      fill: { value: "background", source: "default" },
+      strength: { value: "soft", source: "default" },
+    });
+    assert.equal(resolveAppearance("Work/Sub", s, true).fill.value, "top");
+    assert.equal(resolveAppearance("Work/Sub/Note.md", s, false).fill.value, "top");
+    assert.equal(resolveAppearance("Work/Sub/Note.md", s, false).strength.value, "soft");
+    assert.equal(normalizeSettings({}).folderFill, "same");
+    assert.equal(normalizeSettings({ folderFill: "bad" }).folderFill, "same");
+  });
 });
 
 describe("icons", () => {

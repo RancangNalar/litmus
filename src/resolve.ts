@@ -47,7 +47,7 @@ export interface SignalResult {
 }
 
 export type Sourced<T> =
-  | { value: T; source: "own" | "default" }
+  | { value: T; source: "own" | "default" | "folder-default" }
   | { value: T; source: "inherited"; from: string };
 
 const DAY = 86_400_000;
@@ -71,8 +71,14 @@ export function resolveBase(path: string, choices: BaseChoices): BaseResult {
   }
 }
 
-/** The nearest row (itself first) with a valid value wins, else the vault default. */
-function nearest<T>(path: string, pick: (at: string) => unknown, valid: (v: unknown) => v is T, fallback: T): Sourced<T> {
+/** The nearest row (itself first) with a valid value wins, else the fallback. */
+function nearest<T>(
+  path: string,
+  pick: (at: string) => unknown,
+  valid: (v: unknown) => v is T,
+  fallback: T,
+  defaultSource: "default" | "folder-default" = "default",
+): Sourced<T> {
   let at = path;
   for (;;) {
     const value = pick(at);
@@ -80,17 +86,31 @@ function nearest<T>(path: string, pick: (at: string) => unknown, valid: (v: unkn
       return at === path ? { value, source: "own" } : { value, source: "inherited", from: at };
     }
     const slash = at.lastIndexOf("/");
-    if (slash <= 0) return { value: fallback, source: "default" };
+    if (slash <= 0) return { value: fallback, source: defaultSource };
     at = at.slice(0, slash);
   }
 }
 
 /** Fill and strength resolve separately. A base set to Off does not affect them. */
-export function resolveAppearance(path: string, settings: Settings) {
+export function resolveAppearance(path: string, settings: Settings, isFolder = false) {
   const { appearance } = settings;
+  const useFolderFill = isFolder && settings.folderFill !== "same";
+  const useFolderStrength = isFolder && settings.folderStrength !== "same";
   return {
-    fill: nearest<Fill>(path, (at) => own(appearance, at)?.fill, isFill, settings.fill),
-    strength: nearest<Strength>(path, (at) => own(appearance, at)?.strength, isStrength, settings.strength),
+    fill: nearest<Fill>(
+      path,
+      (at) => own(appearance, at)?.fill,
+      isFill,
+      useFolderFill ? settings.folderFill as Fill : settings.fill,
+      useFolderFill ? "folder-default" : "default",
+    ),
+    strength: nearest<Strength>(
+      path,
+      (at) => own(appearance, at)?.strength,
+      isStrength,
+      useFolderStrength ? settings.folderStrength as Strength : settings.strength,
+      useFolderStrength ? "folder-default" : "default",
+    ),
   };
 }
 
@@ -241,7 +261,7 @@ export function resolveRow(row: Row, settings: Settings, now: number) {
   return {
     base: resolveBase(row.path, settings.base),
     signal: resolveSignal(row, settings, now),
-    appearance: resolveAppearance(row.path, settings),
+    appearance: resolveAppearance(row.path, settings, !row.file),
   };
 }
 

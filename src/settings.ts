@@ -148,6 +148,16 @@ export class LitmusSettingTab extends PluginSettingTab {
           },
           { name: "Default strength", control: { type: "dropdown", key: "strength", options: STRENGTH_NAMES } },
           {
+            name: "Folder fill",
+            desc: "Optional separate default fill for folders.",
+            control: { type: "dropdown", key: "folderFill", options: { same: "Same as default", ...FILL_NAMES } },
+          },
+          {
+            name: "Folder strength",
+            desc: "Optional separate default strength for folders.",
+            control: { type: "dropdown", key: "folderStrength", options: { same: "Same as default", ...STRENGTH_NAMES } },
+          },
+          {
             name: "Single color rows",
             desc: "For rows with only a base or only a signal color: fade one end out, or fill the whole row.",
             control: { type: "dropdown", key: "singleColor", options: SINGLE_COLOR_NAMES },

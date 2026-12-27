@@ -72,6 +72,8 @@ export interface Settings {
   appearance: AppearanceOverrides;
   fill: Fill;
   strength: Strength;
+  folderFill: Fill | "same";
+  folderStrength: Strength | "same";
   autoIcons: boolean;
   colorBookmarks: boolean;
   indentBand: boolean;
@@ -114,6 +116,8 @@ export function defaultSettings(): Settings {
     appearance: {},
     fill: "background",
     strength: "soft",
+    folderFill: "same",
+    folderStrength: "same",
     autoIcons: false,
     colorBookmarks: true,
     indentBand: true,
@@ -167,6 +171,8 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
   if (isObject(data.appearance)) out.appearance = normalizeAppearance(data.appearance);
   if (isFill(data.fill)) out.fill = data.fill;
   if (isStrength(data.strength)) out.strength = data.strength;
+  if (data.folderFill === "same" || isFill(data.folderFill)) out.folderFill = data.folderFill;
+  if (data.folderStrength === "same" || isStrength(data.folderStrength)) out.folderStrength = data.folderStrength;
   if (typeof data.autoIcons === "boolean") out.autoIcons = data.autoIcons;
   if (typeof data.colorBookmarks === "boolean") out.colorBookmarks = data.colorBookmarks;
   if (typeof data.indentBand === "boolean") out.indentBand = data.indentBand;
