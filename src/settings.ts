@@ -1,4 +1,4 @@
-import { PluginSettingTab } from "obsidian";
+import { PluginSettingTab, Setting as ObsidianSetting } from "obsidian";
 import type { App, Setting, SettingDefinition, SettingDefinitionItem } from "obsidian";
 import {
   FILL_NAMES,
@@ -12,6 +12,7 @@ import type { Color, Settings, SignalType, ValueEntry } from "./data.ts";
 import { Painter } from "./explorer.ts";
 import type LitmusPlugin from "./main.ts";
 import { ColorModal, swatch } from "./modals.ts";
+import { previewValueChanges, valuesEqual } from "./preview.ts";
 import { rowStyle } from "./resolve.ts";
 
 const SIGNAL_NAMES: Record<SignalType, string> = {
@@ -33,10 +34,58 @@ export class LitmusSettingTab extends PluginSettingTab {
   /** Keeps a value's row its own while others are added, moved or deleted. */
   private ids = new WeakMap<ValueEntry, string>();
   private nextId = 1;
+  private draftValueProperty: string | null = null;
+  private draftValues: ValueEntry[] | null = null;
+  private previewEl: HTMLElement | null = null;
 
   constructor(app: App, plugin: LitmusPlugin) {
     super(app, plugin);
     this.plugin = plugin;
+  }
+
+  hide(): void {
+    this.resetDraft();
+    this.previewEl = null;
+    super.hide();
+  }
+
+  private ensureDraft(): { valueProperty: string; values: ValueEntry[] } {
+    if (this.draftValueProperty === null) {
+      this.draftValueProperty = this.plugin.settings.valueProperty;
+    }
+    if (this.draftValues === null) {
+      this.draftValues = this.plugin.settings.values.map((e) => ({ ...e }));
+    }
+    return { valueProperty: this.draftValueProperty, values: this.draftValues };
+  }
+
+  private resetDraft(): void {
+    this.draftValueProperty = null;
+    this.draftValues = null;
+  }
+
+  private isDraftDirty(): boolean {
+    if (this.draftValueProperty === null && this.draftValues === null) return false;
+    return !valuesEqual(
+      this.plugin.settings.valueProperty,
+      this.plugin.settings.values,
+      this.draftValueProperty ?? this.plugin.settings.valueProperty,
+      this.draftValues ?? this.plugin.settings.values,
+    );
+  }
+
+  private draftSettings(): Settings {
+    if (!this.isDraftDirty()) return this.plugin.settings;
+    return {
+      ...this.plugin.settings,
+      valueProperty: this.draftValueProperty ?? this.plugin.settings.valueProperty,
+      values: this.draftValues ?? this.plugin.settings.values,
+    };
+  }
+
+  getControlValue(key: string): unknown {
+    if (key === "valueProperty") return this.draftValueProperty ?? this.plugin.settings.valueProperty;
+    return super.getControlValue(key);
   }
 
   getSettingDefinitions(): SettingDefinitionItem<Key>[] {
@@ -64,6 +113,7 @@ export class LitmusSettingTab extends PluginSettingTab {
         control: { type: "text", key: "valueProperty" },
       },
       this.valueList(byValue),
+      this.valuePreview(byValue),
       {
         type: "group",
         heading: "Appearance",
@@ -105,9 +155,21 @@ export class LitmusSettingTab extends PluginSettingTab {
         render: (setting) => {
           setting
             .addButton((b) => b.setButtonText("Export").onClick(() => this.plugin.exportSettings()))
-            .addButton((b) => b.setButtonText("Import").onClick(() => this.plugin.importSettings(() => this.update())))
             .addButton((b) =>
-              b.setButtonText("Import from File Color").onClick(() => this.plugin.importFromFileColor(() => this.update())),
+              b.setButtonText("Import").onClick(() =>
+                this.plugin.importSettings(() => {
+                  this.resetDraft();
+                  this.update();
+                }),
+              ),
+            )
+            .addButton((b) =>
+              b.setButtonText("Import from File Color").onClick(() =>
+                this.plugin.importFromFileColor(() => {
+                  this.resetDraft();
+                  this.update();
+                }),
+              ),
             );
         },
       },
@@ -116,6 +178,13 @@ export class LitmusSettingTab extends PluginSettingTab {
 
   /** Every control writes here. `normalizeSettings` has the last word when settings are loaded again. */
   async setControlValue(key: string, value: unknown): Promise<void> {
+    if (key === "valueProperty") {
+      this.ensureDraft();
+      this.draftValueProperty = typeof value === "string" ? value.trim() : "";
+      this.drawPreview();
+      this.drawSamples();
+      return;
+    }
     Object.assign(this.plugin.settings, { [key]: typeof value === "string" ? value.trim() : value });
     await this.save();
   }
@@ -123,6 +192,7 @@ export class LitmusSettingTab extends PluginSettingTab {
   private async save() {
     await this.plugin.saveSettings();
     this.drawSamples();
+    this.drawPreview();
   }
 
   private sample(name: string, base: boolean, signal: boolean, visible?: () => boolean): SettingDefinition<Key> {
@@ -148,7 +218,7 @@ export class LitmusSettingTab extends PluginSettingTab {
 
   /** A blue base and a signal that shows something with the current options, together and apart. */
   private drawSamples() {
-    const settings = this.plugin.settings;
+    const settings = this.draftSettings();
     const now = Date.now();
     const time = now - (settings.ageDays / 2) * DAY;
     const frontmatter = {
@@ -181,7 +251,13 @@ export class LitmusSettingTab extends PluginSettingTab {
     };
   }
 
-  private colorButton(setting: Setting, label: string, current: () => Color, apply: (color: Color) => void) {
+  private colorButton(
+    setting: Setting,
+    label: string,
+    current: () => Color,
+    apply: (color: Color) => void,
+    persist = true,
+  ) {
     setting.addButton((b) => {
       const draw = () => {
         b.buttonEl.empty();
@@ -194,7 +270,7 @@ export class LitmusSettingTab extends PluginSettingTab {
         new ColorModal(this.app, label, current(), (c) => {
           apply(c);
           draw();
-          void this.save();
+          if (persist) void this.save();
         }).open(),
       );
     });
@@ -215,7 +291,7 @@ export class LitmusSettingTab extends PluginSettingTab {
   }
 
   private valueList(visible: () => boolean): SettingDefinitionItem<Key> {
-    const { values } = this.plugin.settings;
+    const { values } = this.ensureDraft();
     return {
       type: "list",
       heading: "Values",
@@ -225,21 +301,110 @@ export class LitmusSettingTab extends PluginSettingTab {
         name: "Add value",
         action: () => {
           values.push({ value: "", color: "blue", badge: "", icon: "" });
-          void this.save();
+          this.drawPreview();
+          this.drawSamples();
           this.update();
         },
       },
       onReorder: (from, to) => {
         values.splice(to, 0, ...values.splice(from, 1));
-        void this.save();
+        this.drawPreview();
+        this.drawSamples();
       },
       onDelete: (index) => {
         values.splice(index, 1);
-        void this.save();
+        this.drawPreview();
+        this.drawSamples();
         this.update();
       },
       items: values.map((entry) => this.valueRow(entry)),
     };
+  }
+
+  private valuePreview(visible: () => boolean): SettingDefinition<Key> {
+    return {
+      name: "Preview changes",
+      searchable: false,
+      visible,
+      render: (setting) => {
+        setting.setClass("litmus-sample-row");
+        const box = setting.settingEl.createDiv({ cls: "litmus-preview" });
+        this.previewEl = box;
+        this.drawPreview();
+        return () => {
+          if (this.previewEl === box) this.previewEl = null;
+          box.remove();
+        };
+      },
+    };
+  }
+
+  private drawPreview() {
+    const box = this.previewEl;
+    if (!box) return;
+    box.empty();
+    if (!this.isDraftDirty()) {
+      box.createDiv({
+        cls: "litmus-why-path",
+        text: "Edit values above to preview which notes will change before saving.",
+      });
+      return;
+    }
+
+    const after = this.draftSettings();
+    const rows = this.app.vault.getFiles().map((f) => this.plugin.row(f));
+    const result = previewValueChanges(rows, this.plugin.settings, after, Date.now(), (id) => this.plugin.knownIcon(id));
+    const summary =
+      result.total === 0
+        ? "No notes will change color."
+        : `${result.total} note${result.total === 1 ? "" : "s"} will change (${result.added} added, ${result.updated} changed, ${result.removed} removed).`;
+
+    new ObsidianSetting(box)
+      .setName("Unsaved value changes")
+      .setDesc(summary)
+      .addButton((b) =>
+        b
+          .setButtonText("Discard")
+          .onClick(() => {
+            this.resetDraft();
+            this.drawSamples();
+            this.update();
+          }),
+      )
+      .addButton((b) =>
+        b
+          .setButtonText("Apply changes")
+          .setCta()
+          .onClick(() => {
+            const draft = this.ensureDraft();
+            this.plugin.settings.valueProperty = draft.valueProperty.trim();
+            this.plugin.settings.values = draft.values.map((e) => ({
+              value: e.value,
+              color: e.color,
+              badge: trimBadge(e.badge),
+              icon: e.icon.trim(),
+            }));
+            this.resetDraft();
+            void this.save().then(() => this.update());
+          }),
+      );
+
+    if (result.changed.length > 0) {
+      const list = box.createDiv({ cls: "litmus-preview-list" });
+      for (const item of result.changed.slice(0, 15)) {
+        const line = list.createDiv({ cls: "litmus-preview-item" });
+        const beforeColor = item.before?.right ?? item.before?.left ?? null;
+        const afterColor = item.after?.right ?? item.after?.left ?? null;
+        swatch(line, beforeColor ? { color: cssToSwatch(beforeColor) } : null);
+        line.createSpan({ cls: "litmus-preview-arrow", text: "->" });
+        swatch(line, afterColor ? { color: cssToSwatch(afterColor) } : null);
+        const badgeText = item.after?.badge ? ` [${item.after.badge}]` : "";
+        line.createSpan({ text: `${item.path}${badgeText} (${item.kind})` });
+      }
+      if (result.changed.length > 15) {
+        list.createDiv({ cls: "litmus-why-path", text: `...and ${result.changed.length - 15} more` });
+      }
+    }
   }
 
   private valueRow(entry: ValueEntry): SettingDefinition<Key> {
@@ -259,14 +424,31 @@ export class LitmusSettingTab extends PluginSettingTab {
             t.setPlaceholder(label).setValue(value);
             t.onChange((v) => {
               apply(v);
-              void this.save();
+              this.drawPreview();
+              this.drawSamples();
             });
           });
         field("Value", "litmus-value-input", entry.value, (v) => (entry.value = v));
-        this.colorButton(row, `${name}: color`, () => entry.color, (c) => (entry.color = c));
+        this.colorButton(
+          row,
+          `${name}: color`,
+          () => entry.color,
+          (c) => {
+            entry.color = c;
+            this.drawPreview();
+            this.drawSamples();
+          },
+          false,
+        );
         field("Badge", "litmus-badge-input", entry.badge, (v) => (entry.badge = trimBadge(v)));
         field("Icon", "litmus-icon-input", entry.icon, (v) => (entry.icon = v.trim()));
       },
     };
   }
+}
+
+/** Converts a CSS color string from `rowStyle` back into a `Color` token accepted by `swatch`. */
+function cssToSwatch(css: string): Color {
+  const m = /^var\(--color-([a-z]+)\)$/.exec(css);
+  return m ? m[1] : css;
 }
