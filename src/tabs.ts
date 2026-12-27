@@ -7,6 +7,25 @@ import { tabFilePath } from "./tabs-logic.ts";
 
 type TabLeaf = WorkspaceLeaf & { tabHeaderEl?: HTMLElement };
 
+function syncTabBadge(tabEl: HTMLElement, badge: string): void {
+  const inner = tabEl.querySelector<HTMLElement>(":scope > .workspace-tab-header-inner");
+  const existing = inner?.querySelector<HTMLElement>(":scope > .litmus-tab-badge") ?? null;
+  if (!inner || !badge) {
+    existing?.remove();
+    return;
+  }
+  if (existing) {
+    if (existing.textContent !== badge) existing.textContent = badge;
+    return;
+  }
+  const el = tabEl.ownerDocument.createElement("span");
+  el.className = "litmus-tab-badge";
+  el.textContent = badge;
+  const close = inner.querySelector(":scope > .workspace-tab-header-inner-close-button");
+  if (close) inner.insertBefore(el, close);
+  else inner.appendChild(el);
+}
+
 export class Tabs {
   private app: App;
   private enabled: () => boolean;
@@ -44,15 +63,17 @@ export class Tabs {
         const reader = this.readerFor(doc, el);
         seen.add(el);
         el.classList.add("litmus-tab");
+        // Paint styles and CSS vars on the tab header, with CSS targeting > .workspace-tab-header-inner
+        // so Obsidian's ::before/::after tab ears remain completely intact.
         new Painter(el, reader).paint(el, style, { icon: false });
+        syncTabBadge(el, style.badge);
         this.painted.add(el);
       });
     }
 
     for (const el of [...this.painted]) {
       if (seen.has(el)) continue;
-      el.classList.remove("litmus-tab");
-      new Painter(el).paint(el, null, { icon: false });
+      this.clearTab(el);
       this.painted.delete(el);
     }
 
@@ -69,13 +90,16 @@ export class Tabs {
   }
 
   destroy(): void {
-    for (const el of this.painted) {
-      el.classList.remove("litmus-tab");
-      new Painter(el).paint(el, null, { icon: false });
-    }
+    for (const el of this.painted) this.clearTab(el);
     this.painted.clear();
     for (const reader of this.readers.values()) reader.done();
     this.readers.clear();
+  }
+
+  private clearTab(el: HTMLElement): void {
+    el.classList.remove("litmus-tab");
+    syncTabBadge(el, "");
+    new Painter(el).paint(el, null, { icon: false });
   }
 
   private readerFor(doc: Document, anchor: HTMLElement): ColorReader {

@@ -186,6 +186,8 @@ export class Explorer {
   private watches = new Map<HTMLElement, Watch>();
   /** Every row carrying our styles, including ones Obsidian has unmounted. */
   private painted = new Set<HTMLElement>();
+  /** Tracks last seen inline indent per row so style mutations from Litmus itself never loop. */
+  private indents = new WeakMap<HTMLElement, number>();
 
   constructor(app: App, styleFor: (path: string) => RowStyle | null, isIndented: () => boolean = () => true) {
     this.app = app;
@@ -243,16 +245,27 @@ export class Explorer {
 
   private watch(root: HTMLElement): void {
     const watch: Watch = {
-      observer: new MutationObserver(() => this.schedule(root, watch)),
+      observer: new MutationObserver((records) => {
+        const relevant = records.some((r) => {
+          if (r.type !== "attributes" || r.attributeName !== "style") return true;
+          const el = r.target;
+          if (el.nodeType !== 1) return false;
+          const row = el as HTMLElement;
+          if (!row.matches(ROWS)) return false;
+          const next = indentOffset(row.style.marginInlineStart, row.style.marginLeft);
+          return next !== (this.indents.get(row) ?? 0);
+        });
+        if (relevant) this.schedule(root, watch);
+      }),
       colors: new ColorReader(root),
       frame: null,
     };
-    // Only adding or removing an icon can retrigger this. The repaint then finds nothing to change and stops.
+    // Only adding/removing an icon or an indent change can retrigger this. Self-written --litmus-* vars are ignored.
     watch.observer.observe(root, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["data-path"],
+      attributeFilter: ["data-path", "style"],
     });
     this.watches.set(root, watch);
   }
@@ -280,10 +293,9 @@ export class Explorer {
       const style = this.styleFor(path);
       // Leave rows we never touched alone.
       if (!style && !this.painted.has(row)) return;
-      const indent =
-        style && this.isIndented()
-          ? indentOffset(row.style.marginInlineStart, row.style.marginLeft)
-          : null;
+      const rawIndent = indentOffset(row.style.marginInlineStart, row.style.marginLeft);
+      this.indents.set(row, rawIndent);
+      const indent = style && this.isIndented() ? rawIndent : null;
       painter.paint(row, style, { indent });
       if (style) this.painted.add(row);
       else this.painted.delete(row);

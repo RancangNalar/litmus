@@ -85,7 +85,18 @@
 .nav-folder-title.litmus-indented {
   position: relative;
   isolation: isolate;
+  background-color: transparent;
   background-image: none;
+}
+
+.nav-file-title.litmus-indented:hover::before,
+.nav-folder-title.litmus-indented:hover::before {
+  background-color: var(--nav-item-background-hover);
+}
+
+.nav-file-title.litmus-indented:is(.is-active, .is-selected)::before,
+.nav-folder-title.litmus-indented:is(.is-active, .is-selected)::before {
+  background-color: var(--nav-item-background-active);
 }
 
 .nav-file-title.litmus-indented::before,
@@ -329,16 +340,25 @@
   color: var(--text-muted);
 }
 
-/* Open workspace tab headers */
-.workspace-tab-header.litmus-tab.litmus-bg {
+/* Open workspace tab headers: paint > .workspace-tab-header-inner so Obsidian's ::before/::after tab ears stay intact. */
+.workspace-tab-header.litmus-tab[data-litmus-badge]::after {
+  content: none;
+}
+
+.workspace-tab-header.litmus-tab.litmus-bg > .workspace-tab-header-inner {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) var(--litmus-tint, 25%), transparent),
     color-mix(in srgb, var(--litmus-to) var(--litmus-tint, 25%), transparent)
   );
+  border-radius: var(--radius-s);
 }
 
-.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom) {
+.workspace-tab-header.litmus-tab.litmus-bg:not(.is-active) > .workspace-tab-header-inner .workspace-tab-header-inner-title {
+  color: var(--text-normal);
+}
+
+.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom) > .workspace-tab-header-inner {
   background-image: linear-gradient(
     to right,
     color-mix(in srgb, var(--litmus-from) 55%, transparent),
@@ -349,25 +369,25 @@
   background-position: top;
 }
 
-.workspace-tab-header.litmus-tab.litmus-bottom {
+.workspace-tab-header.litmus-tab.litmus-bottom > .workspace-tab-header-inner {
   background-position: bottom;
 }
 
-.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom).litmus-bold {
+.workspace-tab-header.litmus-tab:is(.litmus-top, .litmus-bottom).litmus-bold > .workspace-tab-header-inner {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
 }
 
-.workspace-tab-header.litmus-tab.litmus-bg.litmus-bold {
+.workspace-tab-header.litmus-tab.litmus-bg.litmus-bold > .workspace-tab-header-inner {
   background-image: linear-gradient(to right, var(--litmus-from), var(--litmus-to));
   color: var(--litmus-on);
 }
 
-.workspace-tab-header.litmus-tab.litmus-bg.litmus-bold
-  :is(.workspace-tab-header-inner, .workspace-tab-header-inner-title, .workspace-tab-header-inner-icon, .workspace-tab-header-inner-close-button) {
+.workspace-tab-header.litmus-tab.litmus-bg.litmus-bold > .workspace-tab-header-inner
+  :is(.workspace-tab-header-inner-title, .workspace-tab-header-inner-icon, .workspace-tab-header-inner-close-button, .litmus-tab-badge) {
   color: inherit;
 }
 
-.workspace-tab-header.litmus-tab.litmus-text .workspace-tab-header-inner-title {
+.workspace-tab-header.litmus-tab.litmus-text > .workspace-tab-header-inner .workspace-tab-header-inner-title {
   --litmus-start: var(--litmus-left, var(--tab-text-color));
   --litmus-end: var(--litmus-right, var(--tab-text-color));
   background-image: linear-gradient(to right, var(--litmus-start), var(--litmus-end));
@@ -376,20 +396,22 @@
   -webkit-text-fill-color: transparent;
 }
 
-/* Show badge compactly on tabs without pushing the close button out. */
-.workspace-tab-header.litmus-tab[data-litmus-badge]::after {
-  content: attr(data-litmus-badge);
-  margin-inline-start: 0;
-  padding-inline: var(--size-4-1);
-  align-self: center;
+.litmus-tab-badge {
+  flex: none;
+  margin-inline-start: var(--size-4-1);
+  margin-inline-end: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 @media (forced-colors: active) {
-  .workspace-tab-header.litmus-tab.litmus-bg.litmus-bold {
+  .workspace-tab-header.litmus-tab.litmus-bg.litmus-bold > .workspace-tab-header-inner {
     background-image: none;
   }
 
-  .workspace-tab-header.litmus-tab.litmus-text .workspace-tab-header-inner-title {
+  .workspace-tab-header.litmus-tab.litmus-text > .workspace-tab-header-inner .workspace-tab-header-inner-title {
     background-image: none;
     -webkit-text-fill-color: currentColor;
   }
