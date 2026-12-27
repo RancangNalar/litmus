@@ -33,6 +33,7 @@ export const SIGNAL_LABELS: Record<SignalType, string> = {
   date: "Date property",
   value: "Value property",
   tag: "Tag",
+  tasks: "Unchecked tasks",
 };
 
 export class FolderSignalModal extends Modal {
@@ -210,6 +211,13 @@ function describeSignal(reason: SignalReason): string {
           : "No color: no tag matches the tag list.";
       }
       return `Matches tag "#${reason.tag}".`;
+    }
+    case "tasks": {
+      if (reason.open > 0) {
+        return `${reason.open} open task${reason.open === 1 ? "" : "s"} (${reason.done} done).`;
+      }
+      if (reason.done > 0) return `All ${reason.done} task${reason.done === 1 ? "" : "s"} done.`;
+      return "No color: this note has no tasks.";
     }
     case "rollup":
       return reason.count === 1

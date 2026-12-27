@@ -25,6 +25,7 @@ export function signalPriority(signal: SignalResult, settings: Settings): number
     const idx = settings.tags.findIndex((e) => e.value.trim().replace(/^#+/, "").toLowerCase() === reason.tag);
     return idx >= 0 ? Math.max(1, 90 - idx) : 50;
   }
+  if (reason.type === "tasks" && reason.open > 0) return 70;
   return 0;
 }
 

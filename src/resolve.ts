@@ -3,6 +3,24 @@ import { OFF, SIGNAL_TYPES, TINT_MIN, isFill, isStoredColor, isStrength, resolve
 import type { BaseChoices, Color, Fill, PaletteColor, Settings, SignalType, Strength } from "./data.ts";
 import { pickIcon } from "./icons.ts";
 
+export interface TaskCounts {
+  open: number;
+  done: number;
+}
+
+/** Counts unchecked (`" "`) and completed/other tasks from Obsidian's metadata cache listItems. */
+export function countTasks(listItems?: readonly { task?: string }[]): TaskCounts {
+  let open = 0;
+  let done = 0;
+  if (!listItems) return { open, done };
+  for (const item of listItems) {
+    if (typeof item.task !== "string" || item.task.length === 0) continue;
+    if (item.task === " ") open++;
+    else done++;
+  }
+  return { open, done };
+}
+
 export interface FileFacts {
   /** Epoch milliseconds. */
   ctime: number;
@@ -10,6 +28,7 @@ export interface FileFacts {
   frontmatter?: Record<string, unknown>;
   /** Normalized or raw tags from frontmatter and inline body. */
   tags?: string[];
+  tasks?: TaskCounts;
 }
 
 export interface Row {
@@ -37,6 +56,7 @@ export type SignalReason =
   | { type: "value"; property: string; state: "match"; value: string }
   | { type: "tag"; state: "missing" | "nomatch" }
   | { type: "tag"; state: "match"; tag: string }
+  | { type: "tasks"; open: number; done: number }
   | { type: "rollup"; count: number; fromPath: string };
 
 export interface SignalResult {
@@ -259,6 +279,27 @@ function evaluateSingleSignal(signal: SignalType, row: Row, settings: Settings, 
       icon: entry.icon,
       reason: { type: "tag", state: "match", tag: cleanTag(entry.value) },
     };
+  }
+
+  if (signal === "tasks") {
+    const counts = row.file.tasks ?? { open: 0, done: 0 };
+    if (counts.open > 0) {
+      return {
+        paint: { color: settings.openTasksColor },
+        badge: settings.taskCountBadge ? (counts.open > 99 ? "99+" : String(counts.open)) : "",
+        icon: "",
+        reason: { type: "tasks", open: counts.open, done: counts.done },
+      };
+    }
+    if (counts.done > 0) {
+      return {
+        paint: { color: settings.doneTasksColor },
+        badge: "",
+        icon: "",
+        reason: { type: "tasks", open: 0, done: counts.done },
+      };
+    }
+    return nothing({ type: "tasks", open: 0, done: 0 });
   }
 
   const name = settings.valueProperty;

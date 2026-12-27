@@ -23,12 +23,13 @@ const SIGNAL_NAMES: Record<SignalType, string> = {
   date: "Date property",
   value: "Value property",
   tag: "Tag",
+  tasks: "Unchecked tasks",
 };
 
 const DAY = 86_400_000;
 
 type Key = keyof Settings;
-type ColorKey = "freshColor" | "staleColor" | "overdueColor" | "soonColor";
+type ColorKey = "freshColor" | "staleColor" | "overdueColor" | "soonColor" | "openTasksColor" | "doneTasksColor";
 
 export class LitmusSettingTab extends PluginSettingTab {
   private plugin: LitmusPlugin;
@@ -116,6 +117,7 @@ export class LitmusSettingTab extends PluginSettingTab {
     const byDate = signal("date");
     const byValue = signal("value");
     const byTag = signal("tag");
+    const byTasks = signal("tasks");
     return [
       {
         name: "Signal",
@@ -151,6 +153,14 @@ export class LitmusSettingTab extends PluginSettingTab {
       },
       this.entryList("Tags", "No tags yet.", "Add tag", "tags", byTag),
       this.valuePreview(byTag),
+      this.color("Open tasks color", "openTasksColor", byTasks),
+      this.color("All tasks done color", "doneTasksColor", byTasks),
+      {
+        name: "Show open task count badge",
+        desc: "Display the number of unchecked tasks on the right side of the row.",
+        visible: byTasks,
+        control: { type: "toggle", key: "taskCountBadge" },
+      },
       {
         type: "group",
         heading: "Appearance",
@@ -338,7 +348,7 @@ export class LitmusSettingTab extends PluginSettingTab {
       [settings.valueProperty.trim()]: settings.values[0]?.value,
     };
     const tags = settings.tags[0]?.value ? [settings.tags[0].value] : [];
-    const row = { path: "sample.md", file: { ctime: time, mtime: time, frontmatter, tags } };
+    const row = { path: "sample.md", file: { ctime: time, mtime: time, frontmatter, tags, tasks: { open: 3, done: 1 } } };
     const painter = new Painter(this.containerEl);
     for (const { el, base, signal } of this.samples) {
       const preview = {

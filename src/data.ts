@@ -9,7 +9,7 @@ export type BaseChoice = Color;
 export type BaseChoices = Record<string, BaseChoice>;
 export const OFF = "off";
 
-export const SIGNAL_TYPES = ["none", "modified", "created", "date", "value", "tag"] as const;
+export const SIGNAL_TYPES = ["none", "modified", "created", "date", "value", "tag", "tasks"] as const;
 export type SignalType = (typeof SIGNAL_TYPES)[number];
 
 export const FILLS = ["background", "top", "bottom", "text"] as const;
@@ -103,6 +103,9 @@ export interface Settings {
   staleColor: Color;
   overdueColor: Color;
   soonColor: Color;
+  openTasksColor: Color;
+  doneTasksColor: Color;
+  taskCountBadge: boolean;
   ageDays: number;
   soonDays: number;
   dateProperty: string;
@@ -145,6 +148,9 @@ export function defaultSettings(): Settings {
     staleColor: "#888888",
     overdueColor: "red",
     soonColor: "orange",
+    openTasksColor: "orange",
+    doneTasksColor: "green",
+    taskCountBadge: true,
     ageDays: 30,
     soonDays: 7,
     dateProperty: "due",
@@ -257,10 +263,11 @@ export function normalizeSettings(data: unknown, fallback: Settings = defaultSet
       ),
     );
   }
-  for (const key of ["freshColor", "staleColor", "overdueColor", "soonColor"] as const) {
+  for (const key of ["freshColor", "staleColor", "overdueColor", "soonColor", "openTasksColor", "doneTasksColor"] as const) {
     const v = data[key];
     if (isColor(v)) out[key] = v;
   }
+  if (typeof data.taskCountBadge === "boolean") out.taskCountBadge = data.taskCountBadge;
   for (const key of ["dateProperty", "valueProperty"] as const) {
     const v = data[key];
     if (typeof v === "string") out[key] = v;

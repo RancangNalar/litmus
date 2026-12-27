@@ -7,7 +7,7 @@ import { Explorer } from "./explorer.ts";
 import { AppearanceModal, ColorModal, FolderSignalModal, WhyModal } from "./modals.ts";
 import { OrphansModal } from "./orphans-modal.ts";
 import { deleteChoices, moveFile, renameChoices, setAppearance, setBase } from "./paths.ts";
-import { rowStyle } from "./resolve.ts";
+import { countTasks, rowStyle } from "./resolve.ts";
 import type { Row } from "./resolve.ts";
 import { computeFolderRollups } from "./rollup.ts";
 import type { RollupSummary } from "./rollup.ts";
@@ -186,7 +186,8 @@ export default class LitmusPlugin extends Plugin {
     const cache = this.app.metadataCache.getFileCache(file);
     const frontmatter = cache?.frontmatter;
     const tags = cache?.tags?.map((t) => t.tag);
-    return { path: file.path, file: { ctime: file.stat.ctime, mtime: file.stat.mtime, frontmatter, tags } };
+    const tasks = countTasks(cache?.listItems);
+    return { path: file.path, file: { ctime: file.stat.ctime, mtime: file.stat.mtime, frontmatter, tags, tasks } };
   }
 
   exportSettings() {
